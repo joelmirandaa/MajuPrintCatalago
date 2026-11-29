@@ -4,12 +4,19 @@ import { ArrowLeft, CreditCard, PixLogo, WhatsappLogo } from '@phosphor-icons/re
 import { esquemaCliente } from '../../compartilhado/esquemas';
 import { formatarCentavos } from '../../compartilhado/dinheiro';
 import type { FormaPagamento } from '../../compartilhado/tipos';
-import { ErroApi, criarPedido } from '../api';
+import { ErroApi, criarPedido, removerFoto } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { AreaTexto, Campo, CampoCelular } from '../componentes/Campo';
 import { Botao } from '../componentes/Botao';
 import { EstadoVazio } from '../componentes/Estados';
-import { fotoVencida, nomeTamanhoItem, paraItemPedido, totalCarrinho, useCarrinho } from '../loja/carrinho';
+import {
+  fotoVencida,
+  motivoIndisponivel,
+  nomeTamanhoItem,
+  paraItemPedido,
+  totalCarrinho,
+  useCarrinho,
+} from '../loja/carrinho';
 import { useCatalogo } from '../loja/catalogo';
 
 export const CHAVE_ENVIADO = 'majuprint-enviado';
@@ -21,6 +28,7 @@ export default function Finalizar() {
   const dados = useCatalogo((s) => s.dados);
   const itens = useCarrinho((s) => s.itens);
   const limpar = useCarrinho((s) => s.limpar);
+  const remover = useCarrinho((s) => s.remover);
   const marcarFotosExpiradas = useCarrinho((s) => s.marcarFotosExpiradas);
 
   const [nome, setNome] = useState('');
@@ -44,7 +52,15 @@ export default function Finalizar() {
   }
 
   const total = totalCarrinho(itens, dados.precos);
+
+  function removerItem(idLocal: string) {
+    const removido = remover(idLocal);
+    if (!removido) return;
+    removerFoto(removido.foto.uploadId).catch(() => undefined);
+    if (removido.fotoReferencia) removerFoto(removido.fotoReferencia.uploadId).catch(() => undefined);
+  }
   const vencidas = itens.some((i) => fotoVencida(i));
+  const indisponiveis = itens.some((i) => motivoIndisponivel(i, dados) !== null);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -119,6 +135,7 @@ export default function Finalizar() {
             const t = nomeTamanhoItem(item, dados.tamanhos);
             const p = dados.papeis.find((x) => x.id === item.papelId)?.nome;
             const v = total.linhas[i]?.subtotalCentavos ?? null;
+            const motivo = motivoIndisponivel(item, dados);
             return (
               <li key={item.idLocal} className="flex justify-between gap-3 py-2 text-[15px]">
                 <span>
@@ -126,8 +143,18 @@ export default function Finalizar() {
                   <span className="block text-texto-suave">
                     {t} · {p} · {item.quantidade} un.
                   </span>
+                  {motivo && (
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-erro">
+                      {motivo}
+                      <button type="button" onClick={() => removerItem(item.idLocal)} className="h-9 font-bold underline">
+                        Remover
+                      </button>
+                    </span>
+                  )}
                 </span>
-                <span className="shrink-0 font-bold text-primaria-escura">{v === null ? 'a orçar' : formatarCentavos(v)}</span>
+                <span className="shrink-0 font-bold text-primaria-escura">
+                  {motivo ? '—' : v === null ? 'a orçar' : formatarCentavos(v)}
+                </span>
               </li>
             );
           })}
@@ -142,6 +169,9 @@ export default function Finalizar() {
         <p className="mt-2 text-sm text-texto-suave">O frete e o link de pagamento são combinados pelo WhatsApp.</p>
       </section>
 
+      {indisponiveis && (
+        <Alerta tipo="erro">Alguns produtos ficaram indisponíveis. Remova os itens marcados para enviar o pedido.</Alerta>
+      )}
       {vencidas && (
         <Alerta tipo="erro">
           Algumas fotos expiraram. Abra o carrinho, remova os itens marcados e adicione de novo.
@@ -204,7 +234,7 @@ export default function Finalizar() {
           larguraTotal
           tamanho="destaque"
           carregando={enviando}
-          disabled={vencidas}
+          disabled={vencidas || indisponiveis}
           icone={<WhatsappLogo size={24} weight="bold" aria-hidden />}
         >
           Salvar e enviar pelo WhatsApp

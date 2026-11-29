@@ -1,9 +1,16 @@
 // Carrinho: gaveta lateral no celular / coluna fixa no desktop (≥ 1024 px).
-import { useNavigate } from 'react-router-dom';
-import { ImageSquare, ShoppingBag, Trash, WarningCircle } from '@phosphor-icons/react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ImageSquare, ShoppingBag, Storefront, Trash, WarningCircle } from '@phosphor-icons/react';
 import { formatarCentavos } from '../../compartilhado/dinheiro';
 import { removerFoto } from '../api';
-import { fotoVencida, nomeTamanhoItem, totalCarrinho, useCarrinho, type ItemCarrinho } from '../loja/carrinho';
+import {
+  fotoVencida,
+  motivoIndisponivel,
+  nomeTamanhoItem,
+  totalCarrinho,
+  useCarrinho,
+  type ItemCarrinho,
+} from '../loja/carrinho';
 import { selecionarPrecos, useCatalogo } from '../loja/catalogo';
 import { Botao } from './Botao';
 import { Modal } from './Modal';
@@ -16,6 +23,7 @@ function LinhaItem({ item, valor }: { item: ItemCarrinho; valor: number | null }
   const tamanho = nomeTamanhoItem(item, catalogo?.tamanhos);
   const papel = catalogo?.papeis.find((p) => p.id === item.papelId)?.nome ?? '—';
   const vencida = fotoVencida(item);
+  const indisponivel = motivoIndisponivel(item, catalogo);
 
   function aoRemover() {
     const removido = remover(item.idLocal);
@@ -53,6 +61,12 @@ function LinhaItem({ item, valor }: { item: ItemCarrinho; valor: number | null }
             <WarningCircle size={16} weight="bold" aria-hidden />A foto expirou. Remova e adicione de novo.
           </p>
         )}
+        {indisponivel && (
+          <p className="mt-1 flex items-center gap-1 text-sm text-erro">
+            <WarningCircle size={16} weight="bold" aria-hidden />
+            {indisponivel}
+          </p>
+        )}
         <div className="mt-2 flex items-center justify-between gap-2">
           <SeletorQuantidade
             compacto
@@ -60,18 +74,35 @@ function LinhaItem({ item, valor }: { item: ItemCarrinho; valor: number | null }
             valor={item.quantidade}
             aoMudar={(n) => alterarQuantidade(item.idLocal, n)}
           />
-          <span className="font-bold text-primaria-escura">{valor === null ? 'a orçar' : formatarCentavos(valor)}</span>
+          <span className="font-bold text-primaria-escura">
+            {indisponivel ? '—' : valor === null ? 'a orçar' : formatarCentavos(valor)}
+          </span>
         </div>
       </div>
     </li>
   );
 }
 
-function ConteudoCarrinho({ aoFinalizar }: { aoFinalizar: () => void }) {
+/** Link "Continuar comprando": volta ao catálogo; os itens continuam salvos no carrinho. */
+function ContinuarComprando({ aoClicar }: { aoClicar?: () => void }) {
+  return (
+    <Link
+      to="/"
+      onClick={aoClicar}
+      className="flex h-11 items-center justify-center gap-2 rounded-pilula font-bold text-secundaria hover:bg-fundo-secao"
+    >
+      <Storefront size={20} weight="bold" aria-hidden />
+      Continuar comprando
+    </Link>
+  );
+}
+
+function ConteudoCarrinho({ aoFinalizar, aoContinuar }: { aoFinalizar: () => void; aoContinuar?: () => void }) {
   const itens = useCarrinho((s) => s.itens);
   const precos = useCatalogo(selecionarPrecos);
+  const catalogo = useCatalogo((s) => s.dados);
   const total = totalCarrinho(itens, precos);
-  const algumaVencida = itens.some((i) => fotoVencida(i));
+  const bloqueado = itens.some((i) => fotoVencida(i) || motivoIndisponivel(i, catalogo) !== null);
 
   if (itens.length === 0) {
     return (
@@ -79,6 +110,7 @@ function ConteudoCarrinho({ aoFinalizar }: { aoFinalizar: () => void }) {
         <ShoppingBag size={40} weight="duotone" className="text-primaria" aria-hidden />
         <p className="font-bold text-secundaria">Seu carrinho está vazio</p>
         <p className="text-sm text-texto-suave">Escolha um modelo e envie sua foto para começar.</p>
+        {aoContinuar && <ContinuarComprando aoClicar={aoContinuar} />}
       </div>
     );
   }
@@ -98,9 +130,10 @@ function ConteudoCarrinho({ aoFinalizar }: { aoFinalizar: () => void }) {
           </span>
         </div>
         {total.temAOrcar && <p className="text-sm text-texto-suave">+ itens personalizados a orçar pelo WhatsApp</p>}
-        <Botao larguraTotal tamanho="destaque" onClick={aoFinalizar} disabled={algumaVencida}>
+        <Botao larguraTotal tamanho="destaque" onClick={aoFinalizar} disabled={bloqueado}>
           Finalizar
         </Botao>
+        {aoContinuar && <ContinuarComprando aoClicar={aoContinuar} />}
       </div>
     </div>
   );
@@ -132,6 +165,7 @@ export function CarrinhoGaveta() {
           fechar();
           navegar('/finalizar');
         }}
+        aoContinuar={fechar}
       />
     </Modal>
   );

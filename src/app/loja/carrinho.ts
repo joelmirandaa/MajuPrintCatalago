@@ -1,10 +1,10 @@
 // Store do carrinho (Zustand) com persistência em localStorage.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { calcularTotal, type LinhaCalculo } from '../../compartilhado/calculo';
+import { calcularLinha, calcularTotal, type LinhaCalculo } from '../../compartilhado/calculo';
 import type { EntradaItemPedido } from '../../compartilhado/esquemas';
 import { nomeTamanhoPersonalizado, type OpcaoModelo } from '../../compartilhado/personalizado';
-import type { Preco, Tamanho } from '../../compartilhado/tipos';
+import type { CatalogoResposta, Preco, Tamanho } from '../../compartilhado/tipos';
 
 /** Fotos não vinculadas a pedido são apagadas pelo servidor após 24 h; avisamos antes disso. */
 export const VALIDADE_FOTO_MS = 23 * 60 * 60 * 1000;
@@ -92,6 +92,21 @@ export function fotoVencida(item: ItemCarrinho, agora = Date.now()): boolean {
   if (item.fotoExpirada) return true;
   const maisAntiga = Math.min(item.foto.enviadaEm, item.fotoReferencia?.enviadaEm ?? Infinity);
   return agora - maisAntiga > VALIDADE_FOTO_MS;
+}
+
+/**
+ * Por que um item de catálogo não pode mais ser pedido (esgotou, saiu do catálogo ou perdeu o preço
+ * depois de ir para o carrinho), ou null se está tudo certo. O servidor faz a mesma checagem.
+ */
+export function motivoIndisponivel(item: ItemCarrinho, dados: CatalogoResposta | null): string | null {
+  if (item.tipo !== 'catalogo' || !dados) return null;
+  const modelo = dados.modelos.find((m) => m.id === item.modeloId);
+  if (!modelo) return 'Este modelo saiu do catálogo. Remova para continuar.';
+  if (!modelo.disponivel) return 'Esgotado no momento. Remova para continuar.';
+  if (calcularLinha(dados.precos, paraLinhaCalculo(item)).subtotalCentavos === null) {
+    return 'Esta opção não está mais disponível. Remova e escolha de novo.';
+  }
+  return null;
 }
 
 export function paraLinhaCalculo(item: ItemCarrinho): LinhaCalculo {
