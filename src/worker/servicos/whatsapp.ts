@@ -16,6 +16,7 @@ export interface DadosMensagem {
     tamanhoNome: string;
     papelNome: string;
     quantidade: number;
+    precoUnitCentavos: number | null;
     subtotalCentavos: number | null;
     descricao?: string | null;
   }[];
@@ -33,14 +34,17 @@ export function montarMensagem(d: DadosMensagem): string {
     '*Itens:*',
   ];
   d.itens.forEach((item, i) => {
-    const valor = item.subtotalCentavos === null ? 'a orçar' : formatarCentavos(item.subtotalCentavos);
+    const valor =
+      item.subtotalCentavos === null || item.precoUnitCentavos === null
+        ? 'a orçar'
+        : `${formatarCentavos(item.precoUnitCentavos)} cada = ${formatarCentavos(item.subtotalCentavos)}`;
     linhas.push(
       `${i + 1}) ${item.modeloNome} — ${item.tamanhoNome} — ${item.papelNome} — ${item.quantidade} un. — ${valor}`,
     );
     if (item.descricao) linhas.push(`   Obs.: ${item.descricao}`);
   });
   linhas.push('');
-  linhas.push(`*Subtotal:* ${formatarCentavos(d.subtotalCentavos)}${d.temAOrcar ? ' (+ itens a orçar)' : ''}`);
+  linhas.push(`*Total:* ${formatarCentavos(d.subtotalCentavos)}${d.temAOrcar ? ' (+ itens a orçar)' : ''}`);
   linhas.push(`*Pagamento:* ${d.pagamento === 'pix' ? 'Pix' : 'Cartão'}`);
   if (d.observacao) linhas.push(`*Observação:* ${d.observacao}`);
   linhas.push('');

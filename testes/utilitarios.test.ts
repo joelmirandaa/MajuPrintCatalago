@@ -67,18 +67,18 @@ describe('whatsapp', () => {
         subtotalCentavos: 2500,
         temAOrcar: true,
         itens: [
-          { modeloNome: 'Polaroid', tamanhoNome: '10×15', papelNome: 'Fotográfico', quantidade: 5, subtotalCentavos: 2500 },
-          { modeloNome: 'Personalizado', tamanhoNome: '20×30', papelNome: 'Adesivo', quantidade: 1, subtotalCentavos: null, descricao: 'fundo rosa' },
+          { modeloNome: 'Polaroid', tamanhoNome: '10×15', papelNome: 'Fotográfico', quantidade: 5, precoUnitCentavos: 500, subtotalCentavos: 2500 },
+          { modeloNome: 'Personalizado', tamanhoNome: '20×30', papelNome: 'Adesivo', quantidade: 1, precoUnitCentavos: null, subtotalCentavos: null, descricao: 'fundo rosa' },
         ],
         linkPainel: 'https://exemplo.dev/admin/pedidos/A7K2-9QX',
       }),
     );
     expect(msg).toContain('*Novo pedido #A7K2-9QX*');
     expect(msg).toContain('*WhatsApp:* (91) 91234-5678');
-    expect(msg).toContain('1) Polaroid — 10×15 — Fotográfico — 5 un. — R$ 25,00');
+    expect(msg).toContain('1) Polaroid — 10×15 — Fotográfico — 5 un. — R$ 5,00 cada = R$ 25,00');
     expect(msg).toContain('2) Personalizado — 20×30 — Adesivo — 1 un. — a orçar');
     expect(msg).toContain('   Obs.: fundo rosa');
-    expect(msg).toContain('*Subtotal:* R$ 25,00 (+ itens a orçar)');
+    expect(msg).toContain('*Total:* R$ 25,00 (+ itens a orçar)');
     expect(msg).toContain('*Pagamento:* Pix');
     expect(msg).toContain('Ver pedido e fotos: https://exemplo.dev/admin/pedidos/A7K2-9QX');
   });
