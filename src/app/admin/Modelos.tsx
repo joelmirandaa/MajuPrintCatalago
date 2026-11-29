@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowDown, ArrowUp, CopySimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import type { Categoria, Modelo } from '../../compartilhado/tipos';
 import { admin, urlImagemModelo } from '../api';
 import { Alerta } from '../componentes/Alerta';
@@ -265,6 +265,17 @@ export default function Modelos() {
     }
   }
 
+  async function duplicar(m: Modelo) {
+    setErroAcao(null);
+    try {
+      const copia = await admin.duplicarModelo(m.id);
+      await recarregar();
+      setEditando(copia);
+    } catch (e) {
+      setErroAcao(e instanceof Error ? e.message : 'Erro ao duplicar');
+    }
+  }
+
   async function apagar(m: Modelo) {
     if (!window.confirm(`Apagar o modelo "${m.nome}"? Pedidos antigos não são afetados.`)) return;
     try {
@@ -278,7 +289,7 @@ export default function Modelos() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1>Modelos</h1>
+        <h1>Produtos</h1>
         <Botao icone={<Plus size={20} weight="bold" aria-hidden />} onClick={() => setEditando('novo')}>
           Novo modelo
         </Botao>
@@ -310,6 +321,9 @@ export default function Modelos() {
                   </button>
                   <button type="button" aria-label={`Editar ${m.nome}`} onClick={() => setEditando(m)} className="grid h-11 w-11 place-items-center rounded-full hover:bg-fundo-secao">
                     <PencilSimple size={20} weight="bold" />
+                  </button>
+                  <button type="button" aria-label={`Duplicar ${m.nome}`} title="Criar nova versão (cópia oculta)" onClick={() => void duplicar(m)} className="grid h-11 w-11 place-items-center rounded-full hover:bg-fundo-secao">
+                    <CopySimple size={20} weight="bold" />
                   </button>
                   <button type="button" aria-label={`Apagar ${m.nome}`} onClick={() => void apagar(m)} className="grid h-11 w-11 place-items-center rounded-full text-erro hover:bg-erro/10">
                     <Trash size={20} weight="bold" />

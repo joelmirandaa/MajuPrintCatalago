@@ -247,6 +247,57 @@ rotasAdmin.put('/modelos/:id/imagem', async (c) => {
   return c.json(atual);
 });
 
+/**
+ * Cadastra uma nova versão a partir de um produto existente: copia dados, foto e preços específicos.
+ * A cópia nasce oculta, para ser revisada antes de aparecer no catálogo.
+ */
+rotasAdmin.post('/modelos/:id/duplicar', async (c) => {
+  const db = criarDb(c.env.DB);
+  const id = lerIdParam(c);
+  const [[original], precosModelo, [maiorOrdem]] = await db.batch([
+    db.select().from(schema.modelos).where(eq(schema.modelos.id, id)),
+    db.select().from(schema.precos).where(eq(schema.precos.modeloId, id)),
+    db.select({ ordem: sql<number>`coalesce(max(${schema.modelos.ordem}), 0)` }).from(schema.modelos),
+  ]);
+  if (!original) throw new ErroHttp(404, 'Modelo não encontrado');
+
+  let imagemKey: string | null = null;
+  if (original.imagemKey) {
+    const objeto = await c.env.FOTOS.get(original.imagemKey);
+    if (objeto) {
+      imagemKey = `catalogo/${crypto.randomUUID()}.webp`;
+      await c.env.FOTOS.put(imagemKey, await objeto.arrayBuffer(), { httpMetadata: { contentType: 'image/webp' } });
+    }
+  }
+  const [novo] = await db
+    .insert(schema.modelos)
+    .values({
+      categoriaId: original.categoriaId,
+      nome: `${original.nome} (nova versão)`.slice(0, 120),
+      descricao: original.descricao,
+      imagemKey,
+      disponivel: original.disponivel,
+      ativo: false,
+      ordem: (maiorOrdem?.ordem ?? 0) + 1,
+      criadoEm: Date.now(),
+    })
+    .returning();
+  if (!novo) throw new ErroHttp(500, 'Não foi possível duplicar o modelo');
+  // 4 colunas × 24 linhas = 96 parâmetros (limite de 100 por consulta no D1).
+  for (let i = 0; i < precosModelo.length; i += 24) {
+    await db.insert(schema.precos).values(
+      precosModelo.slice(i, i + 24).map((p) => ({
+        modeloId: novo.id,
+        tamanhoId: p.tamanhoId,
+        papelId: p.papelId,
+        valorCentavos: p.valorCentavos,
+      })),
+    );
+  }
+  const { criadoEm: _c, ...resposta } = novo;
+  return c.json(resposta, 201);
+});
+
 rotasAdmin.delete('/modelos/:id', async (c) => {
   const db = criarDb(c.env.DB);
   const id = lerIdParam(c);
