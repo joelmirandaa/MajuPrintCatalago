@@ -3,6 +3,7 @@
 import { Hono } from 'hono';
 import type { AppEnv, Env } from './env';
 import { rotasAdmin } from './rotas/admin';
+import { rotasAuthAdmin } from './rotas/authAdmin';
 import { rotasImagens } from './rotas/imagens';
 import { rotasPublicas } from './rotas/publico';
 import { executarLimpeza } from './servicos/limpeza';
@@ -16,6 +17,7 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
 });
 
+app.route('/api/admin/auth', rotasAuthAdmin);
 app.route('/api/admin', rotasAdmin);
 app.route('/api', rotasPublicas);
 app.route('/img', rotasImagens);

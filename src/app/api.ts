@@ -1,6 +1,7 @@
 // Funções de acesso à API. Toda falha vira um ErroApi com mensagem amigável.
-import type { EntradaPedido } from '../compartilhado/esquemas';
+import type { EntradaLogin, EntradaPedido, EntradaTrocaSenha } from '../compartilhado/esquemas';
 import type {
+  AdminSessao,
   CatalogoAdminResposta,
   CatalogoResposta,
   Categoria,
@@ -32,6 +33,26 @@ export class ErroApi extends Error {
 
 const MENSAGEM_REDE = 'Sem conexão com a internet. Confira sua rede e tente de novo.';
 
+/** Códigos enviados pelo servidor quando a sessão do painel não permite seguir (middlewares/adminAuth.ts). */
+const CODIGO_LOGIN = 'login_necessario';
+const CODIGO_TROCA = 'troca_senha_obrigatoria';
+
+function codigoErro(detalhes: unknown): string | undefined {
+  return detalhes && typeof detalhes === 'object' && 'codigo' in detalhes ? String(detalhes.codigo) : undefined;
+}
+
+/** Sessão do painel ausente/vencida → tela de login; senha inicial ainda ativa → troca obrigatória. */
+function redirecionarPainel(caminho: string, detalhes: unknown) {
+  if (!caminho.startsWith('/api/admin/') || caminho.startsWith('/api/admin/auth/')) return;
+  const codigo = codigoErro(detalhes);
+  const aqui = window.location.pathname;
+  if (codigo === CODIGO_LOGIN && aqui !== '/admin/entrar') {
+    window.location.assign(`/admin/entrar?volta=${encodeURIComponent(aqui + window.location.search)}`);
+  } else if (codigo === CODIGO_TROCA && aqui !== '/admin/trocar-senha') {
+    window.location.assign('/admin/trocar-senha');
+  }
+}
+
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   let resposta: Response;
   try {
@@ -46,6 +67,7 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
   const corpo: unknown = tipo.includes('application/json') ? await resposta.json().catch(() => null) : null;
   if (!resposta.ok) {
     const dados = (corpo ?? {}) as { erro?: string; detalhes?: unknown };
+    redirecionarPainel(caminho, dados.detalhes);
     throw new ErroApi(dados.erro ?? 'Ops, algo deu errado. Tenta de novo?', resposta.status, dados.detalhes);
   }
   return corpo as T;
@@ -132,7 +154,15 @@ export const criarPedido = (pedido: EntradaPedido) =>
 
 // ---------- Admin ----------
 
+export const authAdmin = {
+  entrar: (dados: EntradaLogin) => requisitar<AdminSessao>('/api/admin/auth/entrar', { method: 'POST', body: json(dados) }),
+  sair: () => requisitar('/api/admin/auth/sair', { method: 'POST' }),
+  trocarSenha: (dados: EntradaTrocaSenha) =>
+    requisitar<AdminSessao>('/api/admin/auth/trocar-senha', { method: 'POST', body: json(dados) }),
+};
+
 export const admin = {
+  eu: () => requisitar<AdminSessao>('/api/admin/eu'),
   pedidos: (status: StatusPedido | '', pagina: number) =>
     requisitar<ListaPedidosResposta>(`/api/admin/pedidos?status=${status}&pagina=${pagina}`),
   contagem: () => requisitar<Partial<Record<StatusPedido, number>>>('/api/admin/pedidos/contagem'),

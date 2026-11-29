@@ -1,6 +1,7 @@
 // Esquemas Zod de toda entrada da API (estrutura.md, seção 11: limites).
 import { z } from 'zod';
 import { LIMITE_CM, mensagemLimite, OPCOES_MODELO } from './personalizado';
+import { SENHA_MAXIMO } from './senha';
 import { digitosCelular, validarCelular } from './telefone';
 
 export const LIMITES = {
@@ -182,3 +183,19 @@ export const esquemaConfig = z.object({
   texto_boas_vindas: texto(500),
   aviso_qualidade: texto(500),
 });
+
+// ---------- Login do painel ----------
+// As senhas não passam por trim (espaços fazem parte da senha) e nunca aparecem nas mensagens de erro.
+
+export const esquemaLogin = z.object({
+  usuario: z.string().trim().min(1, 'Informe o usuário').max(40, 'Usuário ou senha incorretos'),
+  senha: z.string().min(1, 'Informe a senha').max(SENHA_MAXIMO, 'Usuário ou senha incorretos'),
+});
+
+export const esquemaTrocaSenha = z.object({
+  senhaAtual: z.string().min(1, 'Informe a senha atual').max(SENHA_MAXIMO, 'Senha atual incorreta'),
+  novaSenha: z.string().max(SENHA_MAXIMO, `A senha pode ter no máximo ${SENHA_MAXIMO} caracteres`),
+});
+
+export type EntradaLogin = z.infer<typeof esquemaLogin>;
+export type EntradaTrocaSenha = z.infer<typeof esquemaTrocaSenha>;

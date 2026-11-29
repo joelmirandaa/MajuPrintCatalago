@@ -3,6 +3,7 @@
 import { and, eq, inArray, isNotNull, lte, or } from 'drizzle-orm';
 import type { Env } from '../env';
 import { criarDb, schema } from '../db/client';
+import { apagarSessoesVencidas } from './authAdmin';
 
 const LOTE_PEDIDOS = 20;
 const LOTE_UPLOADS = 100;
@@ -73,6 +74,9 @@ export async function executarLimpeza(env: Env, agora = Date.now()): Promise<Res
     );
     arquivos += abandonados.length;
   }
+
+  // 3: sessões do painel vencidas e registros antigos de tentativas de login.
+  await apagarSessoesVencidas(db, agora);
 
   return { pedidosApagados: idsPedidos.length, uploadsApagados: abandonados.length, arquivosApagados: arquivos };
 }

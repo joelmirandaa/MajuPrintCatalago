@@ -13,7 +13,8 @@
     "db:migrar:local": "wrangler d1 migrations apply catalogo-db --local",
     "db:migrar:remoto": "wrangler d1 migrations apply catalogo-db --remote",
     "db:seed:local": "wrangler d1 execute catalogo-db --local --file=./scripts/seed.sql",
-    "cf-typegen": "wrangler types src/worker/worker-configuration.d.ts"
+    "cf-typegen": "wrangler types src/worker/worker-configuration.d.ts",
+    "admin:provisionar": "node scripts/provisionar-admin.mjs"
   },
   "dependencies": {
     "@fontsource/caveat-brush": "^5.3.0",

@@ -156,6 +156,13 @@ export interface ConfigCompleta {
   aviso_qualidade: string;
 }
 
+/** Sessão do painel (GET /api/admin/eu e respostas de login). */
+export interface AdminSessao {
+  usuario: string;
+  /** true enquanto a senha inicial não foi trocada: o painel só libera a troca de senha. */
+  precisaTrocarSenha: boolean;
+}
+
 /** Imagens da marca editáveis no painel. */
 export type ItemMarca = 'logo' | 'mascote';
 

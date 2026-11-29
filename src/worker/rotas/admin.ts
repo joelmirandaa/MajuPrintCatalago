@@ -1,4 +1,4 @@
-// Rotas do painel (protegidas pelo Cloudflare Access + middleware exigirAdmin).
+// Rotas do painel: todas exigem sessão de admin válida (middlewares/adminAuth.ts), conferida no D1.
 import { Hono } from 'hono';
 import { asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
@@ -20,7 +20,7 @@ import type {
 } from '../../compartilhado/tipos';
 import type { AppEnv } from '../env';
 import { criarDb, schema } from '../db/client';
-import { exigirAdmin } from '../middlewares/access';
+import { exigirAdmin, exigirMesmaOrigem } from '../middlewares/adminAuth';
 import { catalogoAdmin } from '../servicos/catalogo';
 import { lerConfig } from '../servicos/config';
 import {
@@ -41,9 +41,13 @@ const PRAZO_APAGAR_MS = 24 * 60 * 60 * 1000;
 const STATUS: StatusPedido[] = ['novo', 'confirmado', 'producao', 'entregue', 'cancelado'];
 
 export const rotasAdmin = new Hono<AppEnv>();
+rotasAdmin.use('*', exigirMesmaOrigem);
 rotasAdmin.use('*', exigirAdmin);
 
-rotasAdmin.get('/eu', (c) => c.json({ email: c.get('emailAdmin') }));
+rotasAdmin.get('/eu', (c) => {
+  const { usuario, precisaTrocarSenha } = c.get('admin');
+  return c.json({ usuario, precisaTrocarSenha });
+});
 
 // ---------- Pedidos ----------
 

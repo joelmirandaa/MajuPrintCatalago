@@ -21,7 +21,6 @@
   "observability": { "enabled": true },
   "vars": {
     // Preencher com os valores reais do painel do Cloudflare (seção 13 do estrutura.md).
-    "ACCESS_TEAM_DOMAIN": "PREENCHER.cloudflareaccess.com",
     // Chave de teste do Turnstile (sempre aprova). Trocar pela chave real em produção.
     "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
   }

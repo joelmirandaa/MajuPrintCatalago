@@ -11,6 +11,8 @@ const Finalizar = lazy(() => import('./paginas/Finalizar'));
 const Enviado = lazy(() => import('./paginas/Enviado'));
 const NaoEncontrado = lazy(() => import('./paginas/NaoEncontrado'));
 const LayoutAdmin = lazy(() => import('./admin/LayoutAdmin'));
+const Entrar = lazy(() => import('./admin/Entrar'));
+const TrocarSenha = lazy(() => import('./admin/TrocarSenha'));
 const Pedidos = lazy(() => import('./admin/Pedidos'));
 const Pedido = lazy(() => import('./admin/Pedido'));
 const Modelos = lazy(() => import('./admin/Modelos'));
@@ -31,6 +33,8 @@ export default function App() {
           <Route path="enviado" element={<Enviado />} />
           <Route path="*" element={<NaoEncontrado />} />
         </Route>
+        <Route path="admin/entrar" element={<Entrar />} />
+        <Route path="admin/trocar-senha" element={<TrocarSenha />} />
         <Route path="admin" element={<LayoutAdmin />}>
           <Route index element={<Pedidos />} />
           <Route path="pedidos/:codigo" element={<Pedido />} />

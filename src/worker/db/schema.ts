@@ -131,3 +131,35 @@ export const config = sqliteTable('config', {
   chave: text('chave').primaryKey(),
   valor: text('valor').notNull(),
 });
+
+// ---------- Login do painel (migrations/0003_login_admin.sql) ----------
+
+export const adminUsuarios = sqliteTable('admin_usuarios', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  usuario: text('usuario').notNull().unique(),
+  senhaHash: text('senha_hash').notNull(),
+  senhaInicialHash: text('senha_inicial_hash').notNull(),
+  precisaTrocarSenha: bool('precisa_trocar_senha').notNull().default(true),
+  criadoEm: integer('criado_em').notNull(),
+  senhaAlteradaEm: integer('senha_alterada_em'),
+});
+
+export const adminSessoes = sqliteTable(
+  'admin_sessoes',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    usuarioId: integer('usuario_id')
+      .notNull()
+      .references(() => adminUsuarios.id, { onDelete: 'cascade' }),
+    criadoEm: integer('criado_em').notNull(),
+    expiraEm: integer('expira_em').notNull(),
+  },
+  (t) => [index('admin_sessoes_usuario').on(t.usuarioId), index('admin_sessoes_expira').on(t.expiraEm)],
+);
+
+export const adminTentativas = sqliteTable('admin_tentativas', {
+  chave: text('chave').primaryKey(),
+  falhas: integer('falhas').notNull(),
+  janelaInicio: integer('janela_inicio').notNull(),
+  bloqueadoAte: integer('bloqueado_ate'),
+});
