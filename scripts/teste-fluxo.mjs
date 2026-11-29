@@ -1,9 +1,14 @@
 // Teste de ponta a ponta da API contra o servidor local (npm run dev).
 // Uso: node scripts/teste-fluxo.mjs [http://localhost:5173]
-// Requer .dev.vars com as chaves de TESTE do Turnstile e ADMIN_DEV_LIVRE=1.
+// Requer .dev.vars com as chaves de TESTE do Turnstile e uma conta do painel já com senha definitiva,
+// informada por variáveis de ambiente (nunca escreva a senha aqui):
+//   ADMIN_USUARIO=... ADMIN_SENHA=... node scripts/teste-fluxo.mjs
 import { readFileSync } from 'node:fs';
 
 const BASE = process.argv[2] ?? 'http://localhost:5173';
+const ORIGEM = new URL(BASE).origin;
+/** Cookie da sessão do painel, preenchido pelo login. */
+let cookieAdmin = '';
 let falhas = 0;
 
 function verificar(condicao, descricao, extra) {
@@ -15,7 +20,13 @@ function verificar(condicao, descricao, extra) {
 }
 
 async function api(caminho, opcoes = {}) {
+  if (caminho.startsWith('/api/admin')) {
+    // Como o navegador: envia a origem do site e o cookie da sessão.
+    opcoes = { ...opcoes, headers: { Origin: ORIGEM, ...(cookieAdmin ? { Cookie: cookieAdmin } : {}), ...opcoes.headers } };
+  }
   const r = await fetch(BASE + caminho, opcoes);
+  const definido = r.headers.getSetCookie().find((c) => c.startsWith('__Host-maju_admin='));
+  if (definido) cookieAdmin = definido.split(';')[0];
   const tipo = r.headers.get('content-type') ?? '';
   return { status: r.status, corpo: tipo.includes('json') ? await r.json() : await r.arrayBuffer(), cabecalhos: r.headers };
 }
@@ -133,6 +144,20 @@ verificar(mensagem.includes('a orçar'), 'item personalizado aparece como "a or�
 verificar(mensagem.includes('Tamanho personalizado: 15 × 20,5 cm'), 'mensagem do WhatsApp traz as medidas em cm');
 const repetido = await api('/api/pedidos', json({ cliente, itens: [itemCatalogo] }, token));
 verificar(repetido.status === 409, 'fotos já usadas não podem ser reaproveitadas (409)');
+
+console.log('Admin — login');
+const semLogin = await api('/api/admin/pedidos?status=novo');
+verificar(semLogin.status === 401, 'painel sem login é recusado (401)');
+if (!process.env.ADMIN_USUARIO || !process.env.ADMIN_SENHA) {
+  console.log('  ✗ defina ADMIN_USUARIO e ADMIN_SENHA para testar o painel');
+  process.exit(1);
+}
+const login = await api('/api/admin/auth/entrar', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ usuario: process.env.ADMIN_USUARIO, senha: process.env.ADMIN_SENHA }),
+});
+verificar(login.status === 200 && login.corpo.precisaTrocarSenha === false && cookieAdmin, 'login no painel', login.corpo);
 
 console.log('Admin');
 const lista = await api('/api/admin/pedidos?status=novo');
