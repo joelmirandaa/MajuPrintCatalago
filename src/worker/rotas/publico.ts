@@ -19,7 +19,8 @@ export const rotasPublicas = new Hono<AppEnv>();
 
 rotasPublicas.get('/catalogo', async (c) => {
   const dados = await catalogoPublico(criarDb(c.env.DB), c.env.TURNSTILE_SITE_KEY);
-  c.header('Cache-Control', 'public, max-age=60');
+  // Sem cache: produtos, preços e aparência alterados no painel aparecem no próximo acesso.
+  c.header('Cache-Control', 'no-cache');
   return c.json(dados);
 });
 
