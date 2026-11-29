@@ -17,6 +17,22 @@ const TAMANHOS: Record<Tamanho, string> = {
   destaque: 'h-14 px-8 text-lg',
 };
 
+/** Classes do botão, também usadas em links com aparência de botão (ex.: "Continuar comprando"). */
+export function classesBotao({
+  variante = 'primario',
+  tamanho = 'padrao',
+  larguraTotal = false,
+}: { variante?: Variante; tamanho?: Tamanho; larguraTotal?: boolean } = {}) {
+  return [
+    'inline-flex select-none items-center justify-center gap-2 rounded-pilula font-bold',
+    'transition-[transform,box-shadow,background-color] duration-200 ease-mola',
+    'hover:-translate-y-0.5 hover:shadow-elevado active:scale-[0.97]',
+    VARIANTES[variante],
+    TAMANHOS[tamanho],
+    larguraTotal ? 'w-full' : '',
+  ].join(' ');
+}
+
 export function Spinner({ className = '' }: { className?: string }) {
   return (
     <span

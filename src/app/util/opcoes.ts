@@ -10,10 +10,17 @@ export function useOpcoes(dados: CatalogoResposta | null, modeloId: number | nul
 
   const temPreco = (t: number, p: number) =>
     !exigirPreco || (dados ? precoUnitario(dados.precos, modeloId, t, p) !== null : false);
+  const tamanhoDisponivel = (t: number) => !!dados?.papeis.some((p) => temPreco(t, p.id));
 
-  // Seleção inicial: primeira combinação válida.
+  // Seleção inicial e troca de modelo: mantém a escolha atual se ela tiver preço no modelo;
+  // senão, troca só o papel ou, em último caso, vai para a primeira combinação válida.
   useEffect(() => {
-    if (!dados || tamanhoId !== null) return;
+    if (!dados) return;
+    if (tamanhoId !== null && papelId !== null && temPreco(tamanhoId, papelId)) return;
+    if (tamanhoId !== null && tamanhoDisponivel(tamanhoId)) {
+      setPapelId(dados.papeis.find((p) => temPreco(tamanhoId, p.id))?.id ?? null);
+      return;
+    }
     for (const t of dados.tamanhos) {
       const papel = dados.papeis.find((p) => temPreco(t.id, p.id));
       if (papel) {
@@ -38,6 +45,7 @@ export function useOpcoes(dados: CatalogoResposta | null, modeloId: number | nul
     mudarTamanho,
     setPapelId,
     setQuantidade,
+    tamanhoDisponivel,
     papelDisponivel: (p: number) => tamanhoId !== null && temPreco(tamanhoId, p),
     reiniciar: () => setQuantidade(1),
   };

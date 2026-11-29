@@ -1,4 +1,4 @@
-// Tamanho, papel e quantidade (+/−).
+// Tamanho, acabamento (papel) e quantidade (+/−).
 import { useId, type ReactNode } from 'react';
 import { Minus, Plus } from '@phosphor-icons/react';
 import type { Papel, Tamanho } from '../../compartilhado/tipos';
@@ -112,6 +112,8 @@ interface Props {
   aoMudarTamanho: (id: number) => void;
   aoMudarPapel: (id: number) => void;
   aoMudarQuantidade: (n: number) => void;
+  /** Permite desabilitar tamanhos sem nenhum preço para o modelo. */
+  tamanhoDisponivel?: (tamanhoId: number) => boolean;
   /** Permite desabilitar papéis sem preço para o tamanho escolhido. */
   papelDisponivel?: (papelId: number) => boolean;
   /** Habilita a opção "Tamanho personalizado"; `campos` aparece abaixo dos chips quando ela está ativa. */
@@ -124,7 +126,7 @@ export function SeletorOpcoes(p: Props) {
       <div className="space-y-3">
         <GrupoChips
           rotulo="Tamanho"
-          opcoes={p.tamanhos}
+          opcoes={p.tamanhos.map((t) => ({ ...t, desabilitado: p.tamanhoDisponivel ? !p.tamanhoDisponivel(t.id) : false }))}
           valor={p.tamanhoPersonalizado?.ativo ? null : p.tamanhoId}
           aoMudar={p.aoMudarTamanho}
           extra={
@@ -144,7 +146,7 @@ export function SeletorOpcoes(p: Props) {
         {p.tamanhoPersonalizado?.ativo && p.tamanhoPersonalizado.campos}
       </div>
       <GrupoChips
-        rotulo="Papel"
+        rotulo="Acabamento"
         opcoes={p.papeis.map((papel) => ({ ...papel, desabilitado: p.papelDisponivel ? !p.papelDisponivel(papel.id) : false }))}
         valor={p.papelId}
         aoMudar={p.aoMudarPapel}

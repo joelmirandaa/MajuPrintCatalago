@@ -13,7 +13,7 @@ const SEM_CARRINHO = ['/finalizar', '/enviado'];
 
 export function LayoutLoja() {
   const { estado, erro, carregar } = useCatalogo();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const comCarrinho = !SEM_CARRINHO.includes(pathname);
   // A barra fixa do carrinho (celular) só aparece com itens; o rodapé reserva espaço para ela.
   const temItens = useCarrinho((s) => s.itens.length > 0);
@@ -23,6 +23,8 @@ export function LayoutLoja() {
   }, [carregar]);
 
   useEffect(() => {
+    // Trocar de modelo na própria página do produto não deve jogar a cliente para o topo.
+    if ((state as { manterRolagem?: boolean } | null)?.manterRolagem) return;
     window.scrollTo(0, 0);
   }, [pathname]);
 
