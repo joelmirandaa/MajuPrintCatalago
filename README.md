@@ -2,7 +2,7 @@
 
 Catálogo web (mobile-first) em que a cliente escolhe um modelo, envia a foto, monta o carrinho e envia o pedido pelo WhatsApp. A equipe gerencia pedidos e catálogo em `/admin`.
 
-Roda 100% no plano gratuito do Cloudflare: **Workers + D1 + R2 + Access + Turnstile**.
+Roda 100% no plano gratuito do Cloudflare: **Workers + D1 + R2 + Turnstile**.
 Documentação: [`estrutura.md`](estrutura.md) (arquitetura), [`GuiaDesign.md`](GuiaDesign.md) (identidade visual), [`Commit.md`](Commit.md) (commits).
 
 ## Stack
@@ -20,14 +20,15 @@ npm run dev                           # http://localhost:5173
 ```
 
 - O `.dev.vars.example` usa as chaves **de teste** do Turnstile (sempre aprovam).
-- `ADMIN_DEV_LIVRE=1` libera `/admin` **somente** quando acessado por `localhost`. Em produção o painel exige o Cloudflare Access.
+- O painel (`/admin`) exige login. Cadastre a conta inicial **uma única vez** por banco com `npm run admin:provisionar -- --local` (usuário e senha são digitados no terminal; só o hash é gravado). No primeiro login o painel obriga a trocar a senha, e a inicial deixa de valer para sempre.
 
 ## Testes
 
 ```bash
 npm run typecheck                     # TypeScript (front, worker e testes)
 npm test                              # testes unitários (Vitest)
-node scripts/teste-fluxo.mjs http://localhost:5173   # fluxo completo da API (com npm run dev rodando)
+ADMIN_USUARIO=... ADMIN_SENHA=... node scripts/teste-fluxo.mjs http://localhost:5173   # fluxo completo da API (com npm run dev rodando)
+node scripts/teste-login.mjs           # segurança do login, num banco descartável (instruções no topo do arquivo)
 ```
 
 Limpeza agendada (cron) em desenvolvimento: `curl http://localhost:5173/cdn-cgi/handler/scheduled`.
@@ -38,13 +39,13 @@ Limpeza agendada (cron) em desenvolvimento: `curl http://localhost:5173/cdn-cgi/
 npx wrangler d1 create catalogo-db    # copie o database_id para o wrangler.jsonc
 npx wrangler r2 bucket create fotos
 npm run db:migrar:remoto
+npm run admin:provisionar -- --remoto   # conta inicial do painel (uma única vez)
 npx wrangler secret put SESSAO_SEGREDO
 npx wrangler secret put TURNSTILE_SECRET
-npx wrangler secret put ACCESS_AUD
 npm run deploy
 ```
 
-Antes do deploy, preencha em `wrangler.jsonc`: `database_id`, `ACCESS_TEAM_DOMAIN` e `TURNSTILE_SITE_KEY` (real). Configure o Cloudflare Access para `/admin*` e `/api/admin*` (seção 13 do `estrutura.md`). Depois, cadastre categorias, tamanhos, papéis, preços, modelos e o número do WhatsApp em `/admin`.
+Antes do deploy, preencha em `wrangler.jsonc`: `database_id` e `TURNSTILE_SITE_KEY` (real). Depois do deploy, entre em `/admin/entrar` com a conta provisionada, troque a senha e cadastre categorias, tamanhos, papéis, preços, modelos e o número do WhatsApp em `/admin`.
 
 ## Organização
 
@@ -52,7 +53,7 @@ Antes do deploy, preencha em `wrangler.jsonc`: `database_id`, `ACCESS_TEAM_DOMAI
 migrations/          SQL do D1 (nunca editar uma migração já aplicada)
 scripts/             seed de exemplo e teste de fluxo
 src/compartilhado/   tipos, esquemas Zod e cálculo de preço (front + worker)
-src/worker/          API Hono, middlewares (sessão, Access), serviços (pedidos, WhatsApp, limpeza)
+src/worker/          API Hono, middlewares (sessão da loja, login do painel), serviços (pedidos, WhatsApp, limpeza)
 src/app/             React: páginas da cliente, painel admin, componentes e stores
 testes/              testes unitários
 assets/marca/        arquivos originais da logo e da mascote

@@ -22,7 +22,7 @@ Fluxo da cliente:
 Fluxo da equipe:
 
 1. Recebe a mensagem no WhatsApp e toca no link do pedido.
-2. Faz login no painel (Cloudflare Access) e vê o pedido com as fotos **em qualidade original** para baixar.
+2. Faz login no painel (usuário e senha) e vê o pedido com as fotos **em qualidade original** para baixar.
 3. Combina entrega e **gera o link de pagamento manualmente** (fora do site).
 4. Atualiza o status do pedido. Ao marcar **Entregue**, fotos e dados da cliente são **apagados 1 dia depois**.
 
@@ -45,7 +45,6 @@ Todo o projeto deve rodar **sem custo** (apenas o domínio, se usado, é pago à
 | R2 (fotos) | 10 GB armazenados · 1 milhão de escritas e 10 milhões de leituras/mês · download grátis | Limpeza automática (seção 8). Limite de 25 MB por foto. |
 | Corpo da requisição | 100 MB | Upload de uma foto por requisição. |
 | Cron Triggers | Disponível no plano gratuito | Uma tarefa de hora em hora para limpeza. |
-| Cloudflare Access | Grátis até 50 usuários | Protege `/admin` e `/api/admin`. |
 | Turnstile | Grátis | Anti-robô no início do envio de fotos e pedidos. |
 
 **Nunca** ativar recursos pagos (Workers Paid, Cloudflare Images, Queues pagas, etc.).
@@ -65,7 +64,7 @@ Todo o projeto deve rodar **sem custo** (apenas o domínio, se usado, é pago à
 | Banco | **Cloudflare D1** (SQLite) + **Drizzle ORM** | Migrações em SQL na pasta `migrations/`. |
 | Validação | **Zod** | Validar toda entrada da API. |
 | Armazenamento de fotos | **Cloudflare R2** | Fotos originais, sem compressão. |
-| Autenticação admin | **Cloudflare Access** | Login por código no e-mail. O Worker valida o JWT. |
+| Autenticação admin | **Login próprio** (usuário + senha) | Hash PBKDF2-SHA256 com salt; sessões no D1 com cookie HttpOnly. |
 | Anti-robô | **Cloudflare Turnstile** | |
 | Zip no navegador | **fflate** (ou JSZip) | Para "Baixar todas" no painel. |
 | Deploy | **Wrangler** + Workers Builds (Git) | `git push` → deploy automático. |
@@ -100,7 +99,7 @@ catalogo/
    │  │  ├─ admin.ts            # Pedidos, modelos, categorias, preços, config, download
    │  │  └─ imagens.ts          # Serve imagens do catálogo (com cache)
    │  ├─ middlewares/
-   │  │  ├─ access.ts           # Valida JWT do Cloudflare Access
+   │  │  ├─ adminAuth.ts        # Sessão do painel (cookie) e checagem de origem
    │  │  └─ sessao.ts           # Valida token de sessão (pós-Turnstile)
    │  ├─ servicos/
    │  │  ├─ precos.ts           # Cálculo de preço (mesma regra do front)
@@ -134,6 +133,9 @@ catalogo/
       │  ├─ Pedido.tsx          # /admin/pedidos/:codigo
       │  ├─ Modelos.tsx         # /admin/modelos
       │  ├─ Precos.tsx          # /admin/precos
+      │  ├─ IdentidadeVisual.tsx # /admin/identidade (logo)
+      │  ├─ Campanha.tsx        # /admin/campanha (personagem, título e texto do topo)
+      │  ├─ EditorImagemMarca.tsx # upload com prévia, publicar, restaurar anterior, usar padrão
       │  └─ Config.tsx          # /admin/config
       └─ componentes/
          ├─ LayoutLoja.tsx      # Topo + conteúdo + rodapé das páginas da cliente
@@ -309,7 +311,16 @@ Todas as respostas em JSON. Entradas validadas com Zod.
 | POST | `/api/pedidos` | Requer token de sessão. Recebe dados da cliente + itens (com `uploadId`s). **Recalcula os preços no servidor**, cria pedido, itens e fotos, move os registros de `uploads` para `fotos` e retorna `{ codigo, linkWhatsapp }`. |
 | GET | `/img/:key` | Serve imagem do catálogo (`catalogo/*` apenas) com `Cache-Control: public, max-age=31536000, immutable`. |
 
-### 7.2 Admin (protegidas pelo Cloudflare Access + middleware `access.ts`)
+### 7.2 Admin (todas exigem sessão do painel — middleware `adminAuth.ts`)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/admin/auth/entrar` | Usuário + senha. Erro sempre genérico; 5 erros em 15 min bloqueiam o IP por 15 min (429). Cria sessão de 12 h. |
+| POST | `/api/admin/auth/trocar-senha` | Senha atual + nova (mín. 10 caracteres, diferente da atual e da inicial). Encerra todas as sessões e cria uma nova. |
+| POST | `/api/admin/auth/sair` | Encerra a sessão no servidor e apaga o cookie. |
+
+Enquanto a senha inicial não é trocada, toda rota do painel (exceto `/eu` e as de cima) responde **403** `troca_senha_obrigatoria`. Sem sessão: **401** `login_necessario`.
+
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -319,9 +330,15 @@ Todas as respostas em JSON. Entradas validadas com Zod.
 | GET | `/api/admin/fotos/:id` | Baixa a foto **original** (`Content-Disposition: attachment; filename="<codigo>_<item>_<nome>"`). |
 | CRUD | `/api/admin/categorias` | |
 | CRUD | `/api/admin/modelos` | Inclui upload da imagem do modelo (já em WebP, comprimida no navegador). |
+| POST | `/api/admin/modelos/:id/duplicar` | Nova versão do produto: copia dados, foto e preços específicos; nasce oculta. |
 | CRUD | `/api/admin/tamanhos`, `/api/admin/papeis` | |
 | PUT | `/api/admin/precos` | Salva a tabela de preços inteira de uma vez (`batch`). |
 | GET/PUT | `/api/admin/config` | |
+| GET | `/api/admin/eu` | Usuário da sessão e se ainda precisa trocar a senha inicial. |
+| GET | `/api/admin/marca` | Logo e personagem: URL atual e anterior de cada uma. |
+| PUT | `/api/admin/marca/:item` | `item` = `logo` ou `mascote`. Corpo PNG/WebP até 2 MB; tipo, tamanho e assinatura do arquivo validados. A atual vira a anterior. |
+| POST | `/api/admin/marca/:item/restaurar` | Troca a atual pela anterior. |
+| DELETE | `/api/admin/marca/:item` | Volta à imagem padrão do site (a atual vira a anterior). |
 
 ---
 
@@ -404,7 +421,9 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 - **Pedido `/admin/pedidos/:codigo`:** dados da cliente (telefone com botão para abrir o WhatsApp dela), itens, fotos em grade com **Baixar original** em cada uma e **Baixar todas** (.zip gerado no navegador com fflate), seletor de status. Ao marcar Entregue, mostrar: *"As fotos e os dados serão apagados em 24 h."*
 - **Modelos `/admin/modelos`:** lista ordenável; formulário com foto (comprimida para WebP ~1600 px no navegador antes de enviar), nome, descrição, categoria, disponível, ativo.
 - **Preços `/admin/precos`:** tabela editável tamanho × papel; opção de preço específico por modelo; cadastro de tamanhos e papéis.
-- **Config `/admin/config`:** número do WhatsApp (mesmo `CampoCelular` da loja; o `55` é adicionado automaticamente ao gravar), textos de aviso, nome da loja.
+- **Identidade visual `/admin/identidade`:** troca da logo com prévia do topo antes de publicar, "Restaurar anterior" e "Usar padrão".
+- **Campanha `/admin/campanha`:** personagem, título e texto da faixa do topo do catálogo, com prévia ao vivo antes de publicar (Natal, Carnaval, Dia das Mães...).
+- **Config `/admin/config`:** número do WhatsApp (mesmo `CampoCelular` da loja; o `55` é adicionado automaticamente ao gravar), aviso de qualidade, nome da loja.
 
 ### 10.5 Identidade visual
 
@@ -416,12 +435,17 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 
 ## 11. Segurança
 
-- `/admin/*` e `/api/admin/*` protegidos por uma aplicação no **Cloudflare Access** (política: e-mails da equipe).
-- O Worker **também** valida o cabeçalho `Cf-Access-Jwt-Assertion` (assinatura + `aud`) no middleware `access.ts`. Nunca confiar só na configuração do painel.
+- **Login do painel** validado no Worker (`middlewares/adminAuth.ts`), em toda rota `/api/admin/*`. A tela de login é só conveniência; a proteção é do servidor.
+- Senhas com **PBKDF2-SHA256**, salt aleatório de 16 bytes e 100 mil iterações (`compartilhado/senha.ts`). Nunca em texto puro, em log ou em resposta da API.
+- **Conta inicial** cadastrada por `scripts/provisionar-admin.mjs` (digitada no terminal; só o hash vai ao D1). Nenhuma credencial em código, migração, documentação ou `.dev.vars`.
+- **Uso único da credencial inicial:** ela só permite trocar a senha. Depois da troca, gatilhos do D1 (migração `0003`) impedem recriar a conta, apagar o registro de provisionamento ou voltar a exigir a troca; a senha inicial também é recusada como senha nova.
+- **Sessão:** token aleatório de 256 bits no cookie `__Host-maju_admin` (HttpOnly, Secure, SameSite=Strict); no D1 fica só o SHA-256 do token. Expira em 12 h; "Sair" e a troca de senha encerram no servidor.
+- **CSRF:** além do SameSite=Strict, todo POST/PUT/PATCH/DELETE do painel exige `Origin` igual ao do site.
+- **Força bruta:** 5 erros em 15 min bloqueiam o IP por 15 min; usuário inexistente leva o mesmo tempo e a mesma mensagem de senha errada.
 - **Recalcular preços no servidor** ao criar o pedido; ignorar valores enviados pelo front.
 - Limitar: 25 MB por foto, 20 fotos por pedido, 30 itens por pedido, textos com tamanho máximo.
 - Token de sessão (pós-Turnstile) assinado com segredo `SESSAO_SEGREDO` (`wrangler secret put`).
-- Segredos nunca no código nem no Git: `SESSAO_SEGREDO`, `TURNSTILE_SECRET`, `ACCESS_AUD`, `ACCESS_TEAM_DOMAIN`.
+- Segredos nunca no código nem no Git: `SESSAO_SEGREDO`, `TURNSTILE_SECRET`.
 
 ---
 
@@ -464,7 +488,7 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 - ✅ *Pronto quando:* um pedido completo chega no WhatsApp com o link correto e as fotos estão no R2.
 
 **Fase 3 — Painel admin**
-- [ ] Configurar Cloudflare Access (painel — pendente) + [x] middleware de validação do JWT.
+- [x] Login próprio do painel com troca obrigatória da senha inicial (provisionar a conta em produção: `npm run admin:provisionar -- --remoto`).
 - [x] Pedidos (lista, detalhe, download original, baixar todas, status).
 - [x] Modelos, categorias, tamanhos, papéis, preços, config.
 - ✅ *Pronto quando:* a equipe gerencia todo o catálogo e os pedidos sem mexer em código.
@@ -516,7 +540,6 @@ npx wrangler deploy               # publicar
   ],
   "triggers": { "crons": ["0 * * * *"] },
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "PREENCHER.cloudflareaccess.com",
     "TURNSTILE_SITE_KEY": "PREENCHER"
   }
 }
@@ -529,7 +552,7 @@ npx wrangler deploy               # publicar
 1. Criar conta gratuita em dash.cloudflare.com.
 2. Conectar o repositório do GitHub em **Workers & Pages → Create → Import a repository**.
 3. Criar o widget do **Turnstile** e copiar a site key / secret.
-4. Em **Zero Trust → Access → Applications**, criar uma aplicação *Self-hosted* para `SEU-DOMINIO/admin` e `SEU-DOMINIO/api/admin`, com política permitindo os e-mails da equipe. Copiar o **AUD**.
+4. Aplicar as migrações e cadastrar a conta inicial do painel: `npm run db:migrar:remoto` e `npm run admin:provisionar -- --remoto`. Entrar em `/admin/entrar` e trocar a senha.
 5. (Opcional) Adicionar domínio próprio em **Custom domains** do Worker.
 
 ---
@@ -549,7 +572,7 @@ npx wrangler deploy               # publicar
 
 | Data | Decisão |
 |---|---|
-| 23/11/2026 | Hospedagem 100% no plano gratuito do Cloudflare (Workers + D1 + R2 + Access). |
+| 23/11/2026 | Hospedagem 100% no plano gratuito do Cloudflare (Workers + D1 + R2; o Access foi substituído em 29/11/2026). |
 | 23/11/2026 | Sem pré-visualização da foto no modelo. |
 | 23/11/2026 | Pagamento manual pelo WhatsApp; o site só registra Pix ou Cartão. |
 | 23/11/2026 | Mensagem do WhatsApp leva o link do pedido no painel; fotos baixadas em qualidade original pelo painel. |
@@ -564,3 +587,8 @@ npx wrangler deploy               # publicar
 | 24/11/2026 | Celular padronizado em `(DD) 9XXXX-XXXX` (`compartilhado/telefone.ts`), com a mesma validação na loja, no painel e na API; pedidos gravam só os 11 dígitos e a config do WhatsApp grava `55` + 11 dígitos. Telefones antigos (10 dígitos) continuam exibidos. |
 | 24/11/2026 | Personalizado ganha opção obrigatória de modelo (referência ou apenas a foto) e tamanho personalizado em cm, limitado à folha A4 (21 × 29,7 cm). Sem nova migração: medidas vão em `itens.tamanho_nome` e a opção em `itens.modelo_nome`. |
 | 24/11/2026 | Rodapé da loja com telefone, Instagram, WhatsApp e créditos, fixos no componente `Rodape.tsx`. |
+| 29/11/2026 | Logo, personagem e textos da campanha editáveis pelo painel (migração `0002`). Imagens no R2 com prefixo `marca/` e UUID no nome (cache imutável); a tabela `config` guarda a atual e a anterior. Sem upload = imagens padrão de `public/`. |
+| 29/11/2026 | `GET /api/catalogo` passa a usar `Cache-Control: no-cache`, para mudanças do painel aparecerem no próximo acesso. |
+| 29/11/2026 | O topo da loja ganha um ícone discreto que leva ao login do painel (`/admin/entrar`). |
+| 29/11/2026 | **Login próprio substitui o Cloudflare Access** e o atalho `ADMIN_DEV_LIVRE` (que liberava o painel sem login no localhost). Conta inicial provisionada por script (só hash no D1), troca de senha obrigatória no primeiro acesso e irreversível (gatilhos do D1). Detalhes na seção 11. |
+| 29/11/2026 | "Nova versão" de produto = duplicar no painel (cópia oculta com foto e preços), sem mexer em arquivos. |
