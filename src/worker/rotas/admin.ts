@@ -23,6 +23,7 @@ import { criarDb, schema } from '../db/client';
 import { exigirAdmin } from '../middlewares/access';
 import { catalogoAdmin } from '../servicos/catalogo';
 import { lerConfig } from '../servicos/config';
+import { lerImagemPainel } from '../utils/imagens';
 import { sanitizarNomeArquivo } from '../utils/ids';
 import { ErroHttp } from '../utils/respostas';
 import { lerIdParam, lerJson } from '../utils/validacao';
@@ -229,21 +230,14 @@ rotasAdmin.put('/modelos/:id', async (c) => {
 rotasAdmin.put('/modelos/:id/imagem', async (c) => {
   const db = criarDb(c.env.DB);
   const id = lerIdParam(c);
-  if ((c.req.header('Content-Type') ?? '') !== 'image/webp') {
-    throw new ErroHttp(415, 'A imagem do modelo deve ser enviada em WebP');
-  }
-  const tamanho = Number(c.req.header('Content-Length'));
-  if (!Number.isFinite(tamanho) || tamanho <= 0 || tamanho > 5 * 1024 * 1024) {
-    throw new ErroHttp(413, 'Imagem muito grande (máximo 5 MB)');
-  }
+  const { bytes } = await lerImagemPainel(c, ['image/webp'], 5 * 1024 * 1024);
   const [modelo] = await db
     .select({ imagemKey: schema.modelos.imagemKey })
     .from(schema.modelos)
     .where(eq(schema.modelos.id, id));
   if (!modelo) throw new ErroHttp(404, 'Modelo não encontrado');
-  if (!c.req.raw.body) throw new ErroHttp(400, 'Imagem vazia');
   const chave = `catalogo/${crypto.randomUUID()}.webp`;
-  await c.env.FOTOS.put(chave, c.req.raw.body, { httpMetadata: { contentType: 'image/webp' } });
+  await c.env.FOTOS.put(chave, bytes, { httpMetadata: { contentType: 'image/webp' } });
   const [atual] = await db
     .update(schema.modelos)
     .set({ imagemKey: chave })
