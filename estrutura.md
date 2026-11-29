@@ -14,9 +14,9 @@ Fluxo da cliente:
 1. Abre o link no Instagram → o site a leva para o **navegador externo** (Chrome/Safari).
 2. Navega pelo catálogo de modelos.
 3. Escolhe um modelo, **envia a foto dela**, escolhe **tamanho**, **papel** e **quantidade**.
-4. Ou usa a aba **Personalizado**: envia a foto dela + a foto de um modelo que não está no site.
+4. Ou usa a aba **Personalizado**: envia a foto dela e escolhe entre **enviar um modelo de referência** (foto de um modelo que não está no site) ou **usar apenas a própria foto**; o tamanho pode ser um dos predefinidos ou **medidas livres em cm** (até 21 × 29,7 cm, folha A4).
 5. Os itens vão para o **carrinho**, que mostra valores e **subtotal**.
-6. Em **Finalizar**, preenche nome, WhatsApp, endereço e **forma de pagamento** (Pix ou Cartão).
+6. Em **Finalizar**, preenche nome, WhatsApp (celular no formato `(DD) 9XXXX-XXXX`), endereço e **forma de pagamento** (Pix ou Cartão).
 7. Toca em **Salvar e enviar** → o pedido é salvo e o **WhatsApp abre com a mensagem pronta**, contendo o **link do pedido no painel**.
 
 Fluxo da equipe:
@@ -112,7 +112,9 @@ catalogo/
    ├─ compartilhado/            # ===== CÓDIGO USADO PELOS DOIS LADOS =====
    │  ├─ tipos.ts               # Tipos de Modelo, Item, Pedido...
    │  ├─ esquemas.ts            # Esquemas Zod
-   │  └─ calculo.ts             # Função pura de cálculo de preço
+   │  ├─ calculo.ts             # Função pura de cálculo de preço
+   │  ├─ personalizado.ts       # Opção de modelo e tamanho personalizado (limite A4)
+   │  └─ telefone.ts            # Máscara, validação e normalização do celular
    └─ app/                      # ===== FRONT-END (React) =====
       ├─ main.tsx
       ├─ App.tsx                # Rotas
@@ -134,7 +136,10 @@ catalogo/
       │  ├─ Precos.tsx          # /admin/precos
       │  └─ Config.tsx          # /admin/config
       └─ componentes/
+         ├─ LayoutLoja.tsx      # Topo + conteúdo + rodapé das páginas da cliente
          ├─ Topo.tsx            # Logo + ícone do carrinho
+         ├─ Rodape.tsx          # Contatos (telefone, WhatsApp, Instagram) e créditos
+         ├─ Campo.tsx           # Campos de formulário, incluindo CampoCelular (com máscara)
          ├─ CardModelo.tsx
          ├─ Carrinho.tsx        # Lateral (desktop) / gaveta (celular)
          ├─ BarraCarrinho.tsx   # Barra fixa inferior no celular
@@ -226,7 +231,7 @@ CREATE TABLE itens (
   pedido_id            INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
   tipo                 TEXT    NOT NULL CHECK (tipo IN ('catalogo','personalizado')),
   modelo_id            INTEGER,               -- NULL se personalizado
-  modelo_nome          TEXT    NOT NULL,      -- cópia ("Personalizado" se for o caso)
+  modelo_nome          TEXT    NOT NULL,      -- cópia ("Personalizado — ..." se for o caso)
   tamanho_nome         TEXT    NOT NULL,
   papel_nome           TEXT    NOT NULL,
   quantidade           INTEGER NOT NULL CHECK (quantidade > 0),
@@ -351,7 +356,7 @@ Modelo da mensagem:
 
 *Itens:*
 1) Polaroid — 10×15 — Fotográfico — 5 un. — R$ 25,00
-2) Personalizado — 20×30 — Adesivo — 1 un. — a orçar
+2) Personalizado — com modelo de referência — Tamanho personalizado: 15 × 20,5 cm — Adesivo — 1 un. — a orçar
    Obs.: quero igual ao modelo enviado, com fundo rosa
 
 *Subtotal:* R$ 25,00 (+ itens a orçar)
@@ -369,13 +374,14 @@ Ver pedido e fotos: https://SEU-DOMINIO/admin/pedidos/A7K2-9QX
 - **Topo:** logo à esquerda; ícone do carrinho com contador à direita.
 - **Catálogo `/`:** abas/chips de categoria no topo (rolagem horizontal) e grade de 2 colunas com `CardModelo` (foto, nome, "a partir de R$ X", selo "Esgotado" quando `disponivel = 0`). Card fixo "Quero um modelo personalizado" levando a `/personalizado`.
 - **Modelo `/modelo/:id`:** foto grande, descrição, `SeletorOpcoes` (tamanho, papel, quantidade +/−), `UploadFoto` e preço calculado ao vivo. Botão **Adicionar ao carrinho**, desabilitado até a foto terminar de subir.
-- **Personalizado `/personalizado`:** upload da foto da cliente, upload da foto do modelo de referência, tamanho, papel, quantidade e campo de observação. Preço: **"a orçar"** (ver pendências).
+- **Personalizado `/personalizado`:** upload da foto da cliente; escolha obrigatória entre **Enviar modelo de referência** (exige upload da foto do modelo) e **Apenas minha foto** (sem foto de referência); tamanho predefinido **ou** tamanho personalizado em cm (largura ≤ 21 cm, altura ≤ 29,7 cm, aceita vírgula e 1 casa decimal, com erro por campo ao passar do limite); papel, quantidade e campo de observação. Preço: **"a orçar"**. A opção escolhida vai no nome do item (`Personalizado — com modelo de referência` / `Personalizado — apenas a foto da cliente`) e as medidas em `tamanho_nome` (`Tamanho personalizado: 15 × 20,5 cm`). Regras em `compartilhado/personalizado.ts`, validadas no front e no Zod da API.
 - **Carrinho:**
   - Celular: `BarraCarrinho` fixa embaixo ("3 itens · R$ 45,00 · Ver carrinho") → abre `Carrinho` como gaveta lateral.
   - Desktop (≥ 1024 px): `Carrinho` fixo na coluna lateral direita.
   - Conteúdo: miniatura da foto (URL local do navegador), nome, tamanho/papel, quantidade +/−, valor do item, remover, **Subtotal** e botão **Finalizar**.
-- **Finalizar `/finalizar`:** nome, WhatsApp (com máscara), endereço, forma de pagamento (Pix / Cartão, botões grandes), observação. Botão **Salvar e enviar pelo WhatsApp**.
+- **Finalizar `/finalizar`:** nome, WhatsApp (`CampoCelular`: máscara progressiva `(DD) 9XXXX-XXXX`, valida DDD existente, 11 dígitos e 9 inicial; aceita colar com `+55`; gravado só com os 11 dígitos), endereço, forma de pagamento (Pix / Cartão, botões grandes), observação. Botão **Salvar e enviar pelo WhatsApp**.
 - **Enviado `/enviado`:** confirmação + botão "Abrir WhatsApp novamente" (caso não tenha aberto). Limpa o carrinho.
+- **Rodapé (`Rodape`, via `LayoutLoja`):** fundo marrom cacau com faixa laranja de 4 px, logo recortada, telefone, Instagram (@majuprint), botão **Chamar no WhatsApp** e crédito do desenvolvedor. No celular reserva espaço para a `BarraCarrinho` não cobrir o conteúdo.
 
 ### 10.2 Aviso de qualidade (`AvisoQualidade`)
 
@@ -398,7 +404,7 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 - **Pedido `/admin/pedidos/:codigo`:** dados da cliente (telefone com botão para abrir o WhatsApp dela), itens, fotos em grade com **Baixar original** em cada uma e **Baixar todas** (.zip gerado no navegador com fflate), seletor de status. Ao marcar Entregue, mostrar: *"As fotos e os dados serão apagados em 24 h."*
 - **Modelos `/admin/modelos`:** lista ordenável; formulário com foto (comprimida para WebP ~1600 px no navegador antes de enviar), nome, descrição, categoria, disponível, ativo.
 - **Preços `/admin/precos`:** tabela editável tamanho × papel; opção de preço específico por modelo; cadastro de tamanhos e papéis.
-- **Config `/admin/config`:** número do WhatsApp, textos de aviso, nome da loja.
+- **Config `/admin/config`:** número do WhatsApp (mesmo `CampoCelular` da loja; o `55` é adicionado automaticamente ao gravar), textos de aviso, nome da loja.
 
 ### 10.5 Identidade visual
 
@@ -532,7 +538,7 @@ npx wrangler deploy               # publicar
 
 - [ ] **Logo** em SVG ou PNG de alta resolução → `public/logo.svg`.
 - [ ] **Regra de preço:** só tamanho × papel, ou preço diferente por modelo? Há desconto por quantidade? (A tabela `precos` já suporta preço por modelo; desconto por quantidade exigiria nova tabela.)
-- [ ] **Personalizado:** fica "a orçar" ou usa a tabela base de tamanho × papel como estimativa?
+- [x] **Personalizado:** fica "a orçar" (inclusive com tamanho personalizado em cm).
 - [ ] Lista inicial de **categorias, tamanhos e papéis**.
 - [ ] **Número do WhatsApp** que recebe os pedidos.
 - [ ] Domínio próprio ou endereço `.workers.dev`.
@@ -555,3 +561,6 @@ npx wrangler deploy               # publicar
 | 23/11/2026 | O token de sessão renovado mantém o mesmo ID por até 24 h, para as fotos do carrinho continuarem válidas após 2 h. |
 | 23/11/2026 | `ADMIN_DEV_LIVRE=1` libera o admin só em `localhost` (desenvolvimento); produção exige o JWT do Access. |
 | 23/11/2026 | Criação do pedido em duas fases (pedido+itens, depois fotos via `INSERT ... SELECT`) para caber no limite de consultas por requisição do D1 gratuito. |
+| 24/11/2026 | Celular padronizado em `(DD) 9XXXX-XXXX` (`compartilhado/telefone.ts`), com a mesma validação na loja, no painel e na API; pedidos gravam só os 11 dígitos e a config do WhatsApp grava `55` + 11 dígitos. Telefones antigos (10 dígitos) continuam exibidos. |
+| 24/11/2026 | Personalizado ganha opção obrigatória de modelo (referência ou apenas a foto) e tamanho personalizado em cm, limitado à folha A4 (21 × 29,7 cm). Sem nova migração: medidas vão em `itens.tamanho_nome` e a opção em `itens.modelo_nome`. |
+| 24/11/2026 | Rodapé da loja com telefone, Instagram, WhatsApp e créditos, fixos no componente `Rodape.tsx`. |

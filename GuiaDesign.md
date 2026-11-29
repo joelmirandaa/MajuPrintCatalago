@@ -357,8 +357,8 @@ Regras gerais:
 - Logo: versão recortada (letras brancas) sobre fundo marrom cacau #3A1C0C.
 - Informações institucionais: nome da marca, CNPJ e cidade. **[A definir]**
 - Links: Início, Produtos, Como funciona, Sobre, Contato.
-- Contatos: WhatsApp, e-mail. **[A definir]**
-- Redes sociais: Instagram e outras. **[A definir]** — ícones em creme com hover em Laranja Maju.
+- Contatos: telefone e WhatsApp (91) 9257-6159 (botão "Chamar no WhatsApp"). E-mail **[A definir]**.
+- Redes sociais: Instagram [@majuprint](https://www.instagram.com/majuprint/) — ícones em creme com hover em Laranja Maju. Outras **[A definir]**.
 - Políticas: Política de Privacidade, Trocas e Devoluções, Prazos de produção. **[A definir]**
 - Créditos: "© [ano] Maju Print. Todos os direitos reservados."
 - Elementos adicionais: faixa laranja fina (4 px) no topo do rodapé; pequeno coração decorativo ao lado da assinatura.
