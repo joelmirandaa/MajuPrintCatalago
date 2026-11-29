@@ -1,8 +1,9 @@
 import { Heart, InstagramLogo, Phone, WhatsappLogo } from '@phosphor-icons/react';
+import { formatarTelefone } from '../../compartilhado/telefone';
+import { useCatalogo } from '../loja/catalogo';
 
-// Contatos oficiais da Maju Print exibidos no rodapé (GuiaDesign.md, seção 15).
-const TELEFONE_EXIBICAO = '(91) 9257-6159';
-const TELEFONE_DIGITOS = '559192576159';
+// Contatos da Maju Print exibidos no rodapé (GuiaDesign.md, seção 15).
+// O telefone/WhatsApp vem da configuração do painel (o mesmo número que recebe os pedidos).
 const INSTAGRAM_URL = 'https://www.instagram.com/majuprint/';
 const INSTAGRAM_USUARIO = '@majuprint';
 
@@ -15,6 +16,8 @@ const linkContato =
  * `folgaBarraCarrinho` reserva espaço para a barra fixa do carrinho no celular.
  */
 export function Rodape({ folgaBarraCarrinho = false }: { folgaBarraCarrinho?: boolean }) {
+  const whatsapp = useCatalogo((s) => s.dados?.config.whatsappNumero ?? '');
+  const telefoneExibicao = whatsapp ? formatarTelefone(whatsapp) : null;
   return (
     <footer
       className={`border-t-4 border-primaria bg-secundaria text-fundo-secao ${
@@ -29,15 +32,17 @@ export function Rodape({ folgaBarraCarrinho = false }: { folgaBarraCarrinho?: bo
 
           <div className="flex flex-col items-center gap-4 md:flex-row md:gap-6">
             <ul className="flex flex-col items-center gap-1 sm:flex-row sm:gap-6">
-              <li>
-                <a href={`tel:+${TELEFONE_DIGITOS}`} className={linkContato}>
-                  <Phone size={20} weight="bold" aria-hidden />
-                  <span>
-                    <span className="sr-only">Telefone: </span>
-                    {TELEFONE_EXIBICAO}
-                  </span>
-                </a>
-              </li>
+              {telefoneExibicao && (
+                <li>
+                  <a href={`tel:+${whatsapp}`} className={linkContato}>
+                    <Phone size={20} weight="bold" aria-hidden />
+                    <span>
+                      <span className="sr-only">Telefone: </span>
+                      {telefoneExibicao}
+                    </span>
+                  </a>
+                </li>
+              )}
               <li>
                 <a
                   href={INSTAGRAM_URL}
@@ -52,16 +57,18 @@ export function Rodape({ folgaBarraCarrinho = false }: { folgaBarraCarrinho?: bo
               </li>
             </ul>
 
-            <a
-              href={`https://wa.me/${TELEFONE_DIGITOS}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-pilula bg-primaria px-6 font-bold text-secundaria transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-primaria-hover active:scale-[0.97]"
-              aria-label="Conversar no WhatsApp (abre em nova aba)"
-            >
-              <WhatsappLogo size={24} weight="bold" aria-hidden />
-              Chamar no WhatsApp
-            </a>
+            {whatsapp && (
+              <a
+                href={`https://wa.me/${whatsapp}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-pilula bg-primaria px-6 font-bold text-secundaria transition-[transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-primaria-hover active:scale-[0.97]"
+                aria-label="Conversar no WhatsApp (abre em nova aba)"
+              >
+                <WhatsappLogo size={24} weight="bold" aria-hidden />
+                Chamar no WhatsApp
+              </a>
+            )}
           </div>
         </div>
 
