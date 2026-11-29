@@ -45,7 +45,10 @@ export default function Config() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1>Configurações</h1>
+      <div>
+        <h1>Configurações</h1>
+        <p className="text-texto-suave">A mensagem e a personagem do topo do catálogo ficam em Campanha.</p>
+      </div>
       <form onSubmit={salvar} className="cartao space-y-4 p-4 md:p-6">
         <Campo rotulo="Nome da loja" value={form.nome_loja} maxLength={80} onChange={(e) => setForm({ ...form, nome_loja: e.target.value })} />
         <CampoCelular
@@ -62,12 +65,6 @@ export default function Config() {
         {!form.whatsapp_numero && (
           <Alerta tipo="alerta">Sem número configurado, a cliente precisa escolher o contato ao abrir o WhatsApp.</Alerta>
         )}
-        <AreaTexto
-          rotulo="Texto de boas-vindas do catálogo"
-          maxLength={500}
-          value={form.texto_boas_vindas}
-          onChange={(e) => setForm({ ...form, texto_boas_vindas: e.target.value })}
-        />
         <AreaTexto
           rotulo="Aviso de qualidade da foto"
           maxLength={500}

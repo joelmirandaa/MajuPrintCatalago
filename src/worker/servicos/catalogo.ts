@@ -3,6 +3,7 @@ import type { CatalogoAdminResposta, CatalogoResposta } from '../../compartilhad
 import type { Db } from '../db/client';
 import { schema } from '../db/client';
 import { montarConfig } from './config';
+import { chavesMarca, urlMarca } from './marca';
 
 const { categorias, modelos, tamanhos, papeis, precos, config } = schema;
 
@@ -24,13 +25,22 @@ export async function catalogoPublico(db: Db, turnstileSiteKey: string): Promise
     db.select().from(config),
   ]);
   const c = montarConfig(cfg);
+  const marca = chavesMarca(cfg);
   return {
     categorias: cats,
     modelos: mods.map(({ criadoEm: _c, ...m }) => m),
     tamanhos: tams,
     papeis: paps,
     precos: prcs,
-    config: { nomeLoja: c.nome_loja, textoBoasVindas: c.texto_boas_vindas, avisoQualidade: c.aviso_qualidade },
+    config: {
+      nomeLoja: c.nome_loja,
+      campanhaTitulo: c.campanha_titulo,
+      textoBoasVindas: c.texto_boas_vindas,
+      avisoQualidade: c.aviso_qualidade,
+      whatsappNumero: c.whatsapp_numero,
+      logoUrl: urlMarca(marca.marca_logo),
+      mascoteUrl: urlMarca(marca.marca_mascote),
+    },
     turnstileSiteKey,
   };
 }

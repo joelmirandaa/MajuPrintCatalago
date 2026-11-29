@@ -178,6 +178,7 @@ export const esquemaConfig = z.object({
     }
     return `55${r.data}`;
   }),
+  campanha_titulo: textoObrigatorio(80, 'Informe o título da campanha'),
   texto_boas_vindas: texto(500),
   aviso_qualidade: texto(500),
 });

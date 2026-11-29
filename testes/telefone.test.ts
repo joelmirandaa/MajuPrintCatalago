@@ -58,7 +58,7 @@ describe('esquemas com telefone', () => {
       expect(esquemaCliente.safeParse({ ...cliente, telefone }).success).toBe(false);
     }
   });
-  const config = { nome_loja: 'Maju', texto_boas_vindas: '', aviso_qualidade: '' };
+  const config = { nome_loja: 'Maju', campanha_titulo: 'Campanha', texto_boas_vindas: '', aviso_qualidade: '' };
   it('config: aceita vazio ou celular e grava com 55', () => {
     expect(esquemaConfig.parse({ ...config, whatsapp_numero: '' }).whatsapp_numero).toBe('');
     expect(esquemaConfig.parse({ ...config, whatsapp_numero: '(91) 99184-1888' }).whatsapp_numero).toBe('5591991841888');

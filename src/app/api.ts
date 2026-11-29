@@ -5,7 +5,9 @@ import type {
   CatalogoResposta,
   Categoria,
   ConfigCompleta,
+  ItemMarca,
   ListaPedidosResposta,
+  MarcaAdmin,
   Modelo,
   Papel,
   PedidoCompleto,
@@ -186,6 +188,16 @@ export const admin = {
   config: () => requisitar<ConfigCompleta>('/api/admin/config'),
   salvarConfig: (dados: ConfigCompleta) =>
     requisitar<ConfigCompleta>('/api/admin/config', { method: 'PUT', body: json(dados) }),
+
+  marca: () => requisitar<MarcaAdmin>('/api/admin/marca'),
+  publicarMarca: (item: ItemMarca, imagem: Blob) =>
+    requisitar<MarcaAdmin>(`/api/admin/marca/${item}`, {
+      method: 'PUT',
+      body: imagem,
+      headers: { 'Content-Type': imagem.type },
+    }),
+  restaurarMarca: (item: ItemMarca) => requisitar<MarcaAdmin>(`/api/admin/marca/${item}/restaurar`, { method: 'POST' }),
+  usarMarcaPadrao: (item: ItemMarca) => requisitar<MarcaAdmin>(`/api/admin/marca/${item}`, { method: 'DELETE' }),
 };
 
 export function urlImagemModelo(imagemKey: string | null): string | null {

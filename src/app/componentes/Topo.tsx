@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag } from '@phosphor-icons/react';
 import { useCarrinho } from '../loja/carrinho';
+import { useMarca } from '../util/marca';
 
-/** Logo à esquerda + carrinho com contador à direita. Fica fixo e ganha sombra ao rolar. */
+/** Logo à esquerda (vinda do painel) + carrinho com contador à direita. Fica fixo e ganha sombra ao rolar. */
 export function Topo({ mostrarCarrinho = true }: { mostrarCarrinho?: boolean }) {
   const quantidade = useCarrinho((s) => s.itens.length);
   const abrirGaveta = useCarrinho((s) => s.abrirGaveta);
+  const { logo } = useMarca();
   const [rolou, setRolou] = useState(false);
 
   useEffect(() => {
@@ -29,11 +31,11 @@ export function Topo({ mostrarCarrinho = true }: { mostrarCarrinho?: boolean }) 
       >
         <Link to="/" className="flex items-center gap-3 rounded-full" aria-label="Maju Print — início">
           <img
-            src="/logo.webp"
+            src={logo}
             alt="Maju Print"
             width={56}
             height={56}
-            className={`transition-[width,height] duration-200 ${rolou ? 'h-11 w-11' : 'h-11 w-11 lg:h-14 lg:w-14'}`}
+            className={`object-contain transition-[width,height] duration-200 ${rolou ? 'h-11 w-11' : 'h-11 w-11 lg:h-14 lg:w-14'}`}
           />
           <span className="font-pincel text-2xl text-secundaria">catálogo</span>
         </Link>

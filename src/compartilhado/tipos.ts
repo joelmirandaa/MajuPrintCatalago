@@ -49,8 +49,15 @@ export interface Preco {
 
 export interface ConfigPublica {
   nomeLoja: string;
+  /** Título da campanha exibido ao lado da personagem (editável em Campanha, no painel). */
+  campanhaTitulo: string;
   textoBoasVindas: string;
   avisoQualidade: string;
+  /** Número que recebe os pedidos (55 + DDD + celular), também exibido no rodapé. Vazio se não configurado. */
+  whatsappNumero: string;
+  /** URLs das imagens da marca enviadas pelo painel; null = imagem padrão do site. */
+  logoUrl: string | null;
+  mascoteUrl: string | null;
 }
 
 export interface CatalogoResposta {
@@ -144,9 +151,22 @@ export interface PedidoCompleto {
 export interface ConfigCompleta {
   nome_loja: string;
   whatsapp_numero: string;
+  campanha_titulo: string;
   texto_boas_vindas: string;
   aviso_qualidade: string;
 }
+
+/** Imagens da marca editáveis no painel. */
+export type ItemMarca = 'logo' | 'mascote';
+
+export interface ImagemMarca {
+  /** URL da imagem publicada; null = imagem padrão do site. */
+  atual: string | null;
+  /** URL da versão substituída mais recente (para restaurar); null = nenhuma. */
+  anterior: string | null;
+}
+
+export type MarcaAdmin = Record<ItemMarca, ImagemMarca>;
 
 export interface CatalogoAdminResposta {
   categorias: Categoria[];

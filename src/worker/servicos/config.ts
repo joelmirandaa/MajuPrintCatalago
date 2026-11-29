@@ -5,6 +5,7 @@ import { schema } from '../db/client';
 export const CONFIG_PADRAO: ConfigCompleta = {
   nome_loja: 'Maju Print',
   whatsapp_numero: '',
+  campanha_titulo: 'Personalizados feitos com carinho',
   texto_boas_vindas: '',
   aviso_qualidade: '',
 };

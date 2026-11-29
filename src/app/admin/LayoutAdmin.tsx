@@ -1,11 +1,13 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Gear, Package, SquaresFour, Tag } from '@phosphor-icons/react';
+import { Confetti, Gear, Package, Palette, SquaresFour, Tag } from '@phosphor-icons/react';
 
 const LINKS = [
   { para: '/admin', rotulo: 'Pedidos', icone: Package, fim: true },
-  { para: '/admin/modelos', rotulo: 'Modelos', icone: SquaresFour, fim: false },
+  { para: '/admin/modelos', rotulo: 'Produtos', icone: SquaresFour, fim: false },
   { para: '/admin/precos', rotulo: 'Preços', icone: Tag, fim: false },
-  { para: '/admin/config', rotulo: 'Config', icone: Gear, fim: false },
+  { para: '/admin/identidade', rotulo: 'Identidade visual', icone: Palette, fim: false },
+  { para: '/admin/campanha', rotulo: 'Campanha', icone: Confetti, fim: false },
+  { para: '/admin/config', rotulo: 'Configurações', icone: Gear, fim: false },
 ];
 
 export default function LayoutAdmin() {

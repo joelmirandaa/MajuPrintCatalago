@@ -23,6 +23,14 @@ import { criarDb, schema } from '../db/client';
 import { exigirAdmin } from '../middlewares/access';
 import { catalogoAdmin } from '../servicos/catalogo';
 import { lerConfig } from '../servicos/config';
+import {
+  BYTES_MAXIMO_MARCA,
+  lerItemMarca,
+  lerMarcaAdmin,
+  publicarImagemMarca,
+  restaurarAnterior,
+  usarPadrao,
+} from '../servicos/marca';
 import { lerImagemPainel } from '../utils/imagens';
 import { sanitizarNomeArquivo } from '../utils/ids';
 import { ErroHttp } from '../utils/respostas';
@@ -399,4 +407,30 @@ rotasAdmin.put('/config', async (c) => {
     .values(linhas)
     .onConflictDoUpdate({ target: schema.config.chave, set: { valor: sql`excluded.valor` } });
   return c.json(await lerConfig(db));
+});
+
+// ---------- Identidade visual (logo e personagem) ----------
+
+rotasAdmin.get('/marca', async (c) => c.json(await lerMarcaAdmin(criarDb(c.env.DB))));
+
+rotasAdmin.put('/marca/:item', async (c) => {
+  const item = lerItemMarca(c.req.param('item'));
+  const { bytes, tipo } = await lerImagemPainel(c, ['image/webp', 'image/png'], BYTES_MAXIMO_MARCA);
+  const db = criarDb(c.env.DB);
+  await publicarImagemMarca(c.env, db, item, bytes, tipo);
+  return c.json(await lerMarcaAdmin(db));
+});
+
+rotasAdmin.post('/marca/:item/restaurar', async (c) => {
+  const item = lerItemMarca(c.req.param('item'));
+  const db = criarDb(c.env.DB);
+  await restaurarAnterior(db, item);
+  return c.json(await lerMarcaAdmin(db));
+});
+
+rotasAdmin.delete('/marca/:item', async (c) => {
+  const item = lerItemMarca(c.req.param('item'));
+  const db = criarDb(c.env.DB);
+  await usarPadrao(c.env, db, item);
+  return c.json(await lerMarcaAdmin(db));
 });

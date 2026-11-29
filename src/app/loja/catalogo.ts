@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import type { CatalogoResposta, Preco } from '../../compartilhado/tipos';
 import { buscarCatalogo } from '../api';
+import { lembrarMarca } from '../util/marca';
 
 interface EstadoCatalogo {
   dados: CatalogoResposta | null;
@@ -24,7 +25,9 @@ export const useCatalogo = create<EstadoCatalogo>((set, get) => ({
     if (estado === 'carregando' || (estado === 'pronto' && !forcar)) return;
     set({ estado: 'carregando', erro: null });
     try {
-      set({ dados: await buscarCatalogo(), estado: 'pronto' });
+      const dados = await buscarCatalogo();
+      lembrarMarca(dados.config);
+      set({ dados, estado: 'pronto' });
     } catch (e) {
       set({ estado: 'erro', erro: e instanceof Error ? e.message : 'Erro ao carregar o catálogo' });
     }

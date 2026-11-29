@@ -1,10 +1,20 @@
 // Estados de tela inteira: carregando, erro e vazio — sempre com a mascote (GuiaDesign.md).
 import type { ReactNode } from 'react';
 import { Heart } from '@phosphor-icons/react';
+import { useMarca } from '../util/marca';
 import { Botao } from './Botao';
 
 export function Mascote({ tamanho = 120, className = '' }: { tamanho?: number; className?: string }) {
-  return <img src="/mascote.webp" alt="" width={tamanho} height={Math.round(tamanho * 0.885)} className={className} />;
+  const { mascote } = useMarca();
+  return (
+    <img
+      src={mascote}
+      alt=""
+      width={tamanho}
+      height={Math.round(tamanho * 0.885)}
+      className={`object-contain ${className}`}
+    />
+  );
 }
 
 export function Carregando({ texto = 'Carregando...' }: { texto?: string }) {

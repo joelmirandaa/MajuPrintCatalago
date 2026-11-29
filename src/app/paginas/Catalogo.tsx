@@ -2,13 +2,16 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkle } from '@phosphor-icons/react';
 import { precoAPartirDe } from '../../compartilhado/calculo';
+import { BannerCampanha } from '../componentes/BannerCampanha';
 import { CardModelo, SkeletonCards } from '../componentes/CardModelo';
 import { EstadoVazio } from '../componentes/Estados';
 import { useCatalogo } from '../loja/catalogo';
+import { TEXTO_BOAS_VINDAS_PADRAO, TITULO_CAMPANHA_PADRAO, useMarca } from '../util/marca';
 
 export default function Catalogo() {
   const dados = useCatalogo((s) => s.dados);
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
+  const { mascote } = useMarca();
 
   const modelos = useMemo(
     () => (dados?.modelos ?? []).filter((m) => categoriaId === null || m.categoriaId === categoriaId),
@@ -21,15 +24,11 @@ export default function Catalogo() {
 
   return (
     <div className="space-y-5">
-      <section className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-cartao md:p-6">
-        <img src="/mascote.webp" alt="" width={88} height={78} className="h-auto w-[72px] shrink-0 md:w-[88px]" />
-        <div>
-          <h1 className="text-[26px] md:text-[34px]">Personalizados feitos com carinho</h1>
-          <p className="mt-1 text-texto-suave">
-            {dados?.config.textoBoasVindas || 'Escolha seu modelo, envie sua foto e a gente imprime do seu jeito.'}
-          </p>
-        </div>
-      </section>
+      <BannerCampanha
+        mascote={mascote}
+        titulo={dados?.config.campanhaTitulo || TITULO_CAMPANHA_PADRAO}
+        texto={dados?.config.textoBoasVindas || TEXTO_BOAS_VINDAS_PADRAO}
+      />
 
       {categorias.length > 0 && (
         <nav aria-label="Categorias" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
