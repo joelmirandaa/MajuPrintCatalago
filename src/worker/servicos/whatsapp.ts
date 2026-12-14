@@ -1,5 +1,6 @@
 // Mensagem do pedido e link wa.me (estrutura.md, seção 9).
 import { formatarTelefone } from '../../compartilhado/telefone';
+import { ROTULOS_PAGAMENTO, type FormaPagamento } from '../../compartilhado/tipos';
 import { formatarCentavos } from '../utils/dinheiro';
 
 export interface DadosMensagem {
@@ -7,7 +8,7 @@ export interface DadosMensagem {
   nome: string;
   telefone: string;
   endereco: string;
-  pagamento: 'pix' | 'cartao';
+  pagamento: FormaPagamento;
   observacao?: string | null;
   subtotalCentavos: number;
   temAOrcar: boolean;
@@ -20,7 +21,6 @@ export interface DadosMensagem {
     subtotalCentavos: number | null;
     descricao?: string | null;
   }[];
-  linkPainel: string;
 }
 
 export function montarMensagem(d: DadosMensagem): string {
@@ -45,10 +45,8 @@ export function montarMensagem(d: DadosMensagem): string {
   });
   linhas.push('');
   linhas.push(`*Total:* ${formatarCentavos(d.subtotalCentavos)}${d.temAOrcar ? ' (+ itens a orçar)' : ''}`);
-  linhas.push(`*Pagamento:* ${d.pagamento === 'pix' ? 'Pix' : 'Cartão'}`);
+  linhas.push(`*Pagamento:* ${ROTULOS_PAGAMENTO[d.pagamento]}`);
   if (d.observacao) linhas.push(`*Observação:* ${d.observacao}`);
-  linhas.push('');
-  linhas.push(`Ver pedido e fotos: ${d.linkPainel}`);
   return linhas.join('\n');
 }
 

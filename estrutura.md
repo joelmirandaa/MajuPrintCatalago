@@ -16,7 +16,7 @@ Fluxo da cliente:
 3. Escolhe um modelo, **envia a foto dela**, escolhe **tamanho**, **papel** e **quantidade**.
 4. Ou usa a aba **Personalizado**: envia a foto dela e escolhe entre **enviar um modelo de referência** (foto de um modelo que não está no site) ou **usar apenas a própria foto**; o tamanho pode ser um dos predefinidos ou **medidas livres em cm** (até 21 × 29,7 cm, folha A4).
 5. Os itens vão para o **carrinho**, que mostra valores e **subtotal**.
-6. Em **Finalizar**, preenche nome, WhatsApp (celular no formato `(DD) 9XXXX-XXXX`), endereço e **forma de pagamento** (Pix ou Cartão).
+6. Em **Finalizar**, preenche nome, WhatsApp (celular no formato `(DD) 9XXXX-XXXX`), endereço e **forma de pagamento** (Pix/dinheiro ou Cartão).
 7. Toca em **Salvar e enviar** → o pedido é salvo e o **WhatsApp abre com a mensagem pronta**, contendo o **link do pedido no painel**.
 
 Fluxo da equipe:
@@ -378,10 +378,10 @@ Modelo da mensagem:
    Obs.: quero igual ao modelo enviado, com fundo rosa
 
 *Subtotal:* R$ 25,00 (+ itens a orçar)
-*Pagamento:* Pix
-
-Ver pedido e fotos: https://SEU-DOMINIO/admin/pedidos/A7K2-9QX
+*Pagamento:* Pix/dinheiro
 ```
+
+A mensagem não leva link: pedido e fotos ficam só no painel (`/admin/pedidos/<código>`).
 
 ---
 
@@ -397,7 +397,7 @@ Ver pedido e fotos: https://SEU-DOMINIO/admin/pedidos/A7K2-9QX
   - Celular: `BarraCarrinho` fixa embaixo ("3 itens · R$ 45,00 · Ver carrinho") → abre `Carrinho` como gaveta lateral.
   - Desktop (≥ 1024 px): `Carrinho` fixo na coluna lateral direita.
   - Conteúdo: miniatura da foto (URL local do navegador), nome, tamanho/papel, quantidade +/−, valor do item, remover, **Subtotal** e botão **Finalizar**.
-- **Finalizar `/finalizar`:** nome, WhatsApp (`CampoCelular`: máscara progressiva `(DD) 9XXXX-XXXX`, valida DDD existente, 11 dígitos e 9 inicial; aceita colar com `+55`; gravado só com os 11 dígitos), endereço, forma de pagamento (Pix / Cartão, botões grandes), observação. Botão **Salvar e enviar pelo WhatsApp**.
+- **Finalizar `/finalizar`:** nome, WhatsApp (`CampoCelular`: máscara progressiva `(DD) 9XXXX-XXXX`, valida DDD existente, 11 dígitos e 9 inicial; aceita colar com `+55`; gravado só com os 11 dígitos), endereço, forma de pagamento (Pix/dinheiro / Cartão, botões grandes), observação. Botão **Salvar e enviar pelo WhatsApp**.
 - **Enviado `/enviado`:** confirmação + botão "Abrir WhatsApp novamente" (caso não tenha aberto). Limpa o carrinho.
 - **Rodapé (`Rodape`, via `LayoutLoja`):** fundo marrom cacau com faixa laranja de 4 px, logo recortada, telefone, Instagram (@majuprint), botão **Chamar no WhatsApp** e crédito do desenvolvedor. No celular reserva espaço para a `BarraCarrinho` não cobrir o conteúdo.
 

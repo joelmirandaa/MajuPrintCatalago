@@ -70,7 +70,6 @@ describe('whatsapp', () => {
           { modeloNome: 'Polaroid', tamanhoNome: '10×15', papelNome: 'Fotográfico', quantidade: 5, precoUnitCentavos: 500, subtotalCentavos: 2500 },
           { modeloNome: 'Personalizado', tamanhoNome: '20×30', papelNome: 'Adesivo', quantidade: 1, precoUnitCentavos: null, subtotalCentavos: null, descricao: 'fundo rosa' },
         ],
-        linkPainel: 'https://exemplo.dev/admin/pedidos/A7K2-9QX',
       }),
     );
     expect(msg).toContain('*Novo pedido #A7K2-9QX*');
@@ -79,8 +78,10 @@ describe('whatsapp', () => {
     expect(msg).toContain('2) Personalizado — 20×30 — Adesivo — 1 un. — a orçar');
     expect(msg).toContain('   Obs.: fundo rosa');
     expect(msg).toContain('*Total:* R$ 25,00 (+ itens a orçar)');
-    expect(msg).toContain('*Pagamento:* Pix');
-    expect(msg).toContain('Ver pedido e fotos: https://exemplo.dev/admin/pedidos/A7K2-9QX');
+    expect(msg).toContain('*Pagamento:* Pix/dinheiro');
+    // A mensagem não leva mais o link do painel (fotos e pedido ficam só em /admin).
+    expect(msg).not.toMatch(/https?:\/\//);
+    expect(msg).not.toContain('Ver pedido');
   });
   it('gera link wa.me codificado', () => {
     expect(montarLinkWhatsapp('+55 (91) 90000-0000', 'Olá & tchau')).toBe('https://wa.me/5591900000000?text=Ol%C3%A1%20%26%20tchau');

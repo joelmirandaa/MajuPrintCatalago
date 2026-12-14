@@ -139,7 +139,8 @@ const ped = await api('/api/pedidos', json({ cliente, itens: [itemCatalogo, item
 verificar(ped.status === 201 && /^[A-Z0-9]{4}-[A-Z0-9]{3}$/.test(ped.corpo.codigo), 'POST /api/pedidos cria pedido', ped.corpo);
 const codigo = ped.corpo.codigo;
 const mensagem = decodeURIComponent(ped.corpo.linkWhatsapp.split('?text=')[1] ?? '');
-verificar(mensagem.includes(`#${codigo}`) && mensagem.includes('/admin/pedidos/'), 'link do WhatsApp contém código e link do painel');
+verificar(mensagem.includes(`#${codigo}`), 'link do WhatsApp contém o código do pedido');
+verificar(!/https?:\/\//.test(mensagem), 'mensagem do WhatsApp não leva link para o painel/fotos');
 verificar(mensagem.includes('a orçar'), 'item personalizado aparece como "a orçar"');
 verificar(mensagem.includes('Tamanho personalizado: 15 × 20,5 cm'), 'mensagem do WhatsApp traz as medidas em cm');
 const repetido = await api('/api/pedidos', json({ cliente, itens: [itemCatalogo] }, token));

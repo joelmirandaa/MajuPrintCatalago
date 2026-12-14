@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, DownloadSimple, FileZip, ImageSquare, WhatsappLogo } from '@phosphor-icons/react';
 import { zip } from 'fflate';
 import { formatarCentavos } from '../../compartilhado/dinheiro';
-import type { FotoPedido, PedidoCompleto, StatusPedido } from '../../compartilhado/tipos';
+import { ROTULOS_PAGAMENTO, type FotoPedido, type PedidoCompleto, type StatusPedido } from '../../compartilhado/tipos';
 import { admin } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { Botao } from '../componentes/Botao';
@@ -137,7 +137,7 @@ export default function Pedido() {
             <p>{formatarTelefone(pedido.telefone)}</p>
             <p className="whitespace-pre-line text-texto-suave">{pedido.endereco}</p>
             <p>
-              <strong>Pagamento:</strong> {pedido.pagamento === 'pix' ? 'Pix' : 'Cartão'}
+              <strong>Pagamento:</strong> {ROTULOS_PAGAMENTO[pedido.pagamento]}
             </p>
             {pedido.observacao && (
               <p className="whitespace-pre-line">

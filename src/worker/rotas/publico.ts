@@ -96,7 +96,6 @@ rotasPublicas.delete('/uploads/:id', exigirSessao, async (c) => {
 
 rotasPublicas.post('/pedidos', exigirSessao, async (c) => {
   const entrada = await lerJson(c, esquemaPedido);
-  const origem = new URL(c.req.url).origin;
-  const resultado = await criarPedido(c.env, c.get('sessaoId'), entrada, origem);
+  const resultado = await criarPedido(c.env, c.get('sessaoId'), entrada);
   return c.json(resultado, 201);
 });

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CreditCard, PixLogo, WhatsappLogo } from '@phosphor-icons/react';
 import { esquemaCliente } from '../../compartilhado/esquemas';
 import { formatarCentavos } from '../../compartilhado/dinheiro';
-import type { FormaPagamento } from '../../compartilhado/tipos';
+import { ROTULOS_PAGAMENTO, type FormaPagamento } from '../../compartilhado/tipos';
 import { ErroApi, criarPedido, removerFoto } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { AreaTexto, Campo, CampoCelular } from '../componentes/Campo';
@@ -209,8 +209,8 @@ export default function Finalizar() {
         <fieldset>
           <legend className="mb-2 font-bold text-secundaria">Forma de pagamento</legend>
           <div role="radiogroup" className="flex gap-3" aria-describedby={erros.pagamento ? 'erro-pagamento' : undefined}>
-            {botaoPagamento('pix', 'Pix', <PixLogo size={26} weight="bold" aria-hidden />)}
-            {botaoPagamento('cartao', 'Cartão', <CreditCard size={26} weight="bold" aria-hidden />)}
+            {botaoPagamento('pix', ROTULOS_PAGAMENTO.pix, <PixLogo size={26} weight="bold" aria-hidden />)}
+            {botaoPagamento('cartao', ROTULOS_PAGAMENTO.cartao, <CreditCard size={26} weight="bold" aria-hidden />)}
           </div>
           {erros.pagamento && (
             <p id="erro-pagamento" className="mt-1 text-sm text-erro">

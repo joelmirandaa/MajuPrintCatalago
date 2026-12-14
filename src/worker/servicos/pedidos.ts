@@ -24,7 +24,7 @@ interface ItemCalculado {
   fotos: { uploadId: string; funcao: 'cliente' | 'referencia' }[];
 }
 
-export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPedido, origem: string) {
+export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPedido) {
   const db = criarDb(env.DB);
   const uploadIds = entrada.itens.flatMap(uploadsDoItem);
   const modeloIds = [
@@ -222,7 +222,6 @@ export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPe
     subtotalCentavos: subtotal,
     temAOrcar,
     itens,
-    linkPainel: `${origem}/admin/pedidos/${codigo}`,
   });
   return { codigo, linkWhatsapp: montarLinkWhatsapp(config.whatsapp_numero, mensagem) };
 }

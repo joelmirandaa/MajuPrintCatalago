@@ -3,6 +3,9 @@
 export type StatusPedido = 'novo' | 'confirmado' | 'producao' | 'entregue' | 'cancelado';
 export type FormaPagamento = 'pix' | 'cartao';
 
+/** Como cada forma de pagamento aparece para a cliente, no painel e na mensagem do WhatsApp. */
+export const ROTULOS_PAGAMENTO: Record<FormaPagamento, string> = { pix: 'Pix/dinheiro', cartao: 'Cartão' };
+
 /** Fotos por modelo: a capa (imagemKey) + até 2 extras, exibidas em carrossel. */
 export const MAX_IMAGENS_MODELO = 3;
 export type TipoItem = 'catalogo' | 'personalizado';
