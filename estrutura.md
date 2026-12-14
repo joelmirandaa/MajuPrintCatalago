@@ -174,7 +174,8 @@ CREATE TABLE modelos (
   categoria_id   INTEGER REFERENCES categorias(id),
   nome           TEXT    NOT NULL,
   descricao      TEXT,
-  imagem_key     TEXT,                       -- chave no R2 (catalogo/...)
+  imagem_key     TEXT,                       -- capa: chave no R2 (catalogo/...)
+  imagens_extras TEXT,                       -- migração 0004: JSON com até 2 fotos além da capa
   disponivel     INTEGER NOT NULL DEFAULT 1, -- 0 = esgotado (aparece, mas não adiciona)
   ativo          INTEGER NOT NULL DEFAULT 1, -- 0 = oculto do catálogo
   ordem          INTEGER NOT NULL DEFAULT 0,
@@ -329,7 +330,7 @@ Enquanto a senha inicial não é trocada, toda rota do painel (exceto `/eu` e as
 | PATCH | `/api/admin/pedidos/:codigo` | Muda status. Ao virar `entregue` ou `cancelado`: `apagar_em = agora + 24 h`. Se voltar para outro status: `apagar_em = NULL`. |
 | GET | `/api/admin/fotos/:id` | Baixa a foto **original** (`Content-Disposition: attachment; filename="<codigo>_<item>_<nome>"`). |
 | CRUD | `/api/admin/categorias` | |
-| CRUD | `/api/admin/modelos` | Inclui upload da imagem do modelo (já em WebP, comprimida no navegador). |
+| CRUD | `/api/admin/modelos` | Fotos: `POST /:id/imagens` acrescenta uma (WebP comprimido no navegador; até 3, a 1ª é a capa) e `PUT /:id/imagens` reordena/remove. No catálogo giram em carrossel. |
 | POST | `/api/admin/modelos/:id/duplicar` | Nova versão do produto: copia dados, foto e preços específicos; nasce oculta. |
 | CRUD | `/api/admin/tamanhos`, `/api/admin/papeis` | |
 | PUT | `/api/admin/precos` | Salva a tabela de preços inteira de uma vez (`batch`). |

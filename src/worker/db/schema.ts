@@ -1,4 +1,4 @@
-// Tabelas Drizzle — espelham migrations/0001_inicial.sql.
+// Tabelas Drizzle — espelham as migrações em migrations/.
 import { sqliteTable, integer, text, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const bool = (nome: string) => integer(nome, { mode: 'boolean' });
@@ -16,6 +16,8 @@ export const modelos = sqliteTable('modelos', {
   nome: text('nome').notNull(),
   descricao: text('descricao'),
   imagemKey: text('imagem_key'),
+  /** Fotos além da capa, em ordem (migração 0004). */
+  imagensExtras: text('imagens_extras', { mode: 'json' }).$type<string[]>(),
   disponivel: bool('disponivel').notNull().default(true),
   ativo: bool('ativo').notNull().default(true),
   ordem: integer('ordem').notNull().default(0),

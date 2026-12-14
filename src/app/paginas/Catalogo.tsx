@@ -76,8 +76,8 @@ export default function Catalogo() {
         <EstadoVazio titulo="Ainda não tem nada aqui, mas logo, logo vai ter novidade!" />
       ) : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
-          {modelos.map((m) => (
-            <CardModelo key={m.id} modelo={m} aPartirDe={precoAPartirDe(dados.precos, m.id, tamanhoIds, papelIds)} />
+          {modelos.map((m, i) => (
+            <CardModelo key={m.id} indice={i} modelo={m} aPartirDe={precoAPartirDe(dados.precos, m.id, tamanhoIds, papelIds)} />
           ))}
         </div>
       )}

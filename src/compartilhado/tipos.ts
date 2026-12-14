@@ -2,6 +2,9 @@
 
 export type StatusPedido = 'novo' | 'confirmado' | 'producao' | 'entregue' | 'cancelado';
 export type FormaPagamento = 'pix' | 'cartao';
+
+/** Fotos por modelo: a capa (imagemKey) + até 2 extras, exibidas em carrossel. */
+export const MAX_IMAGENS_MODELO = 3;
 export type TipoItem = 'catalogo' | 'personalizado';
 export type FuncaoFoto = 'cliente' | 'referencia';
 
@@ -17,7 +20,10 @@ export interface Modelo {
   categoriaId: number | null;
   nome: string;
   descricao: string | null;
+  /** Capa do modelo (primeira foto do carrossel). */
   imagemKey: string | null;
+  /** Demais fotos, em ordem; no máximo MAX_IMAGENS_MODELO - 1. */
+  imagensExtras: string[];
   disponivel: boolean;
   ativo: boolean;
   ordem: number;

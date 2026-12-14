@@ -212,10 +212,26 @@ const novo = await enviarJson('POST', '/api/admin/modelos', {
   categoriaId: null, nome: 'Modelo de teste', descricao: null, disponivel: true, ativo: false, ordem: 99,
 });
 verificar(novo.status === 201 && novo.corpo.id, 'cria modelo');
-const img = await api(`/api/admin/modelos/${novo.corpo.id}/imagem`, {
-  method: 'PUT', headers: { 'Content-Type': 'image/webp' }, body: foto,
-});
+const enviarFotoModelo = () =>
+  api(`/api/admin/modelos/${novo.corpo.id}/imagens`, { method: 'POST', headers: { 'Content-Type': 'image/webp' }, body: foto });
+const img = await enviarFotoModelo();
 verificar(img.status === 200 && img.corpo.imagemKey?.startsWith('catalogo/'), 'envia imagem do modelo para catalogo/');
+const img2 = await enviarFotoModelo();
+const img3 = await enviarFotoModelo();
+verificar(img3.status === 200 && img3.corpo.imagensExtras?.length === 2, 'aceita até 3 fotos por modelo (capa + 2)');
+verificar((await enviarFotoModelo()).status === 409, 'recusa a 4ª foto do modelo');
+const [extra1, extra2] = img3.corpo.imagensExtras;
+const reordenado = await enviarJson('PUT', `/api/admin/modelos/${novo.corpo.id}/imagens`, { chaves: [extra2, img.corpo.imagemKey] });
+verificar(
+  reordenado.status === 200 && reordenado.corpo.imagemKey === extra2 && reordenado.corpo.imagensExtras.length === 1,
+  'reordena as fotos e define a capa',
+);
+verificar((await api(`/img/${extra1}`)).status === 404, 'foto retirada do modelo é apagada do R2');
+verificar(
+  (await enviarJson('PUT', `/api/admin/modelos/${novo.corpo.id}/imagens`, { chaves: ['catalogo/00000000-0000-0000-0000-000000000000.webp'] })).status === 400,
+  'recusa chave de foto que não é do modelo',
+);
+void img2;
 const servida = await api(`/img/${img.corpo.imagemKey}`);
 verificar(
   servida.status === 200 && (servida.cabecalhos.get('cache-control') ?? '').includes('immutable'),
@@ -234,7 +250,8 @@ verificar(apagado.status === 200, 'apaga modelo (e seus preços)');
 const depois = await api('/api/admin/catalogo');
 verificar(depois.corpo.precos.length === precosAtuais.length, 'preços do modelo apagado foram removidos');
 const imgApagada = await api(`/img/${img.corpo.imagemKey}`);
-verificar(imgApagada.status === 404, 'imagem do modelo apagado removida do R2');
+const capaApagada = await api(`/img/${extra2}`);
+verificar(imgApagada.status === 404 && capaApagada.status === 404, 'fotos do modelo apagado removidas do R2');
 
 console.log(falhas === 0 ? '\nTudo certo!' : `\n${falhas} verificação(ões) falharam`);
 console.log(`Pedido de teste: ${codigo}`);

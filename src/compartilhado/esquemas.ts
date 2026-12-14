@@ -136,6 +136,11 @@ export const esquemaModelo = z.object({
   ordem: z.number().int().min(0).max(10000).default(0),
 });
 
+/** Nova ordem das fotos de um modelo; chaves ausentes são apagadas. */
+export const esquemaImagensModelo = z.object({
+  chaves: z.array(z.string().regex(/^catalogo\/[0-9a-f-]{36}\.webp$/, 'Foto inválida')).max(3),
+});
+
 export const esquemaOrdemModelos = z.object({
   ids: z.array(id).max(1000),
 });

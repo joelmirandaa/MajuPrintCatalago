@@ -58,3 +58,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Esconde a barra de rolagem horizontal (carrossel de fotos), mantendo o deslizar. */
+@layer utilities {
+  .sem-barra {
+    scrollbar-width: none;
+  }
+  .sem-barra::-webkit-scrollbar {
+    display: none;
+  }
+}

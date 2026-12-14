@@ -4,6 +4,7 @@ import { asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   esquemaCategoria,
   esquemaConfig,
+  esquemaImagensModelo,
   esquemaModelo,
   esquemaOrdemModelos,
   esquemaPapel,
@@ -11,6 +12,7 @@ import {
   esquemaStatus,
   esquemaTamanho,
 } from '../../compartilhado/esquemas';
+import { MAX_IMAGENS_MODELO } from '../../compartilhado/tipos';
 import type {
   FotoPedido,
   ItemPedido,
@@ -21,7 +23,7 @@ import type {
 import type { AppEnv } from '../env';
 import { criarDb, schema } from '../db/client';
 import { exigirAdmin, exigirMesmaOrigem } from '../middlewares/adminAuth';
-import { catalogoAdmin } from '../servicos/catalogo';
+import { catalogoAdmin, colunasImagens, imagensDoModelo, paraModelo } from '../servicos/catalogo';
 import { lerConfig } from '../servicos/config';
 import {
   BYTES_MAXIMO_MARCA,
@@ -206,7 +208,8 @@ rotasAdmin.post('/modelos', async (c) => {
     .insert(schema.modelos)
     .values({ ...dados, descricao: dados.descricao ?? null, criadoEm: Date.now() })
     .returning();
-  return c.json(novo, 201);
+  if (!novo) throw new ErroHttp(500, 'Não foi possível criar o modelo');
+  return c.json(paraModelo(novo), 201);
 });
 
 rotasAdmin.put('/modelos/ordem', async (c) => {
@@ -236,27 +239,56 @@ rotasAdmin.put('/modelos/:id', async (c) => {
     .where(eq(schema.modelos.id, lerIdParam(c)))
     .returning();
   if (!atual) throw new ErroHttp(404, 'Modelo não encontrado');
-  return c.json(atual);
+  return c.json(paraModelo(atual));
 });
 
-rotasAdmin.put('/modelos/:id/imagem', async (c) => {
-  const db = criarDb(c.env.DB);
-  const id = lerIdParam(c);
-  const { bytes } = await lerImagemPainel(c, ['image/webp'], 5 * 1024 * 1024);
+async function lerImagensModelo(db: ReturnType<typeof criarDb>, id: number): Promise<string[]> {
   const [modelo] = await db
-    .select({ imagemKey: schema.modelos.imagemKey })
+    .select({ imagemKey: schema.modelos.imagemKey, imagensExtras: schema.modelos.imagensExtras })
     .from(schema.modelos)
     .where(eq(schema.modelos.id, id));
   if (!modelo) throw new ErroHttp(404, 'Modelo não encontrado');
+  return imagensDoModelo(modelo);
+}
+
+/** Acrescenta uma foto ao final do carrossel do modelo (no máximo MAX_IMAGENS_MODELO). */
+rotasAdmin.post('/modelos/:id/imagens', async (c) => {
+  const db = criarDb(c.env.DB);
+  const id = lerIdParam(c);
+  const { bytes } = await lerImagemPainel(c, ['image/webp'], 5 * 1024 * 1024);
+  const atuais = await lerImagensModelo(db, id);
+  if (atuais.length >= MAX_IMAGENS_MODELO) {
+    throw new ErroHttp(409, `Cada modelo aceita no máximo ${MAX_IMAGENS_MODELO} fotos`);
+  }
   const chave = `catalogo/${crypto.randomUUID()}.webp`;
   await c.env.FOTOS.put(chave, bytes, { httpMetadata: { contentType: 'image/webp' } });
   const [atual] = await db
     .update(schema.modelos)
-    .set({ imagemKey: chave })
+    .set(colunasImagens([...atuais, chave]))
     .where(eq(schema.modelos.id, id))
     .returning();
-  if (modelo.imagemKey) await c.env.FOTOS.delete(modelo.imagemKey);
-  return c.json(atual);
+  if (!atual) throw new ErroHttp(404, 'Modelo não encontrado');
+  return c.json(paraModelo(atual));
+});
+
+/** Reordena as fotos do modelo; as que ficarem de fora são apagadas do R2. */
+rotasAdmin.put('/modelos/:id/imagens', async (c) => {
+  const db = criarDb(c.env.DB);
+  const id = lerIdParam(c);
+  const { chaves } = await lerJson(c, esquemaImagensModelo);
+  const atuais = await lerImagensModelo(db, id);
+  if (new Set(chaves).size !== chaves.length || chaves.some((k) => !atuais.includes(k))) {
+    throw new ErroHttp(400, 'Fotos inválidas para este modelo');
+  }
+  const [atual] = await db
+    .update(schema.modelos)
+    .set(colunasImagens(chaves))
+    .where(eq(schema.modelos.id, id))
+    .returning();
+  if (!atual) throw new ErroHttp(404, 'Modelo não encontrado');
+  const removidas = atuais.filter((k) => !chaves.includes(k));
+  if (removidas.length > 0) await c.env.FOTOS.delete(removidas);
+  return c.json(paraModelo(atual));
 });
 
 /**
@@ -273,13 +305,13 @@ rotasAdmin.post('/modelos/:id/duplicar', async (c) => {
   ]);
   if (!original) throw new ErroHttp(404, 'Modelo não encontrado');
 
-  let imagemKey: string | null = null;
-  if (original.imagemKey) {
-    const objeto = await c.env.FOTOS.get(original.imagemKey);
-    if (objeto) {
-      imagemKey = `catalogo/${crypto.randomUUID()}.webp`;
-      await c.env.FOTOS.put(imagemKey, await objeto.arrayBuffer(), { httpMetadata: { contentType: 'image/webp' } });
-    }
+  const copias: string[] = [];
+  for (const chaveOriginal of imagensDoModelo(original)) {
+    const objeto = await c.env.FOTOS.get(chaveOriginal);
+    if (!objeto) continue;
+    const chave = `catalogo/${crypto.randomUUID()}.webp`;
+    await c.env.FOTOS.put(chave, await objeto.arrayBuffer(), { httpMetadata: { contentType: 'image/webp' } });
+    copias.push(chave);
   }
   const [novo] = await db
     .insert(schema.modelos)
@@ -287,7 +319,7 @@ rotasAdmin.post('/modelos/:id/duplicar', async (c) => {
       categoriaId: original.categoriaId,
       nome: `${original.nome} (nova versão)`.slice(0, 120),
       descricao: original.descricao,
-      imagemKey,
+      ...colunasImagens(copias),
       disponivel: original.disponivel,
       ativo: false,
       ordem: (maiorOrdem?.ordem ?? 0) + 1,
@@ -306,24 +338,19 @@ rotasAdmin.post('/modelos/:id/duplicar', async (c) => {
       })),
     );
   }
-  const { criadoEm: _c, ...resposta } = novo;
-  return c.json(resposta, 201);
+  return c.json(paraModelo(novo), 201);
 });
 
 rotasAdmin.delete('/modelos/:id', async (c) => {
   const db = criarDb(c.env.DB);
   const id = lerIdParam(c);
-  const [modelo] = await db
-    .select({ imagemKey: schema.modelos.imagemKey })
-    .from(schema.modelos)
-    .where(eq(schema.modelos.id, id));
-  if (!modelo) throw new ErroHttp(404, 'Modelo não encontrado');
+  const imagens = await lerImagensModelo(db, id);
   // Itens de pedidos guardam cópia do nome, então o modelo pode ser apagado com segurança.
   await db.batch([
     db.delete(schema.precos).where(eq(schema.precos.modeloId, id)),
     db.delete(schema.modelos).where(eq(schema.modelos.id, id)),
   ]);
-  if (modelo.imagemKey) await c.env.FOTOS.delete(modelo.imagemKey);
+  if (imagens.length > 0) await c.env.FOTOS.delete(imagens);
   return c.json({ ok: true });
 });
 

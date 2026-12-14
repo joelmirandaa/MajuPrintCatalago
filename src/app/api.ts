@@ -183,17 +183,21 @@ export const admin = {
     }),
   apagarCategoria: (id: number) => requisitar(`/api/admin/categorias/${id}`, { method: 'DELETE' }),
 
-  salvarModelo: (dados: Omit<Modelo, 'id' | 'imagemKey'>, id?: number) =>
+  salvarModelo: (dados: Omit<Modelo, 'id' | 'imagemKey' | 'imagensExtras'>, id?: number) =>
     requisitar<Modelo>(id ? `/api/admin/modelos/${id}` : '/api/admin/modelos', {
       method: id ? 'PUT' : 'POST',
       body: json(dados),
     }),
-  enviarImagemModelo: (id: number, imagem: Blob) =>
-    requisitar<Modelo>(`/api/admin/modelos/${id}/imagem`, {
-      method: 'PUT',
+  /** Acrescenta uma foto ao final do carrossel do modelo. */
+  adicionarImagemModelo: (id: number, imagem: Blob) =>
+    requisitar<Modelo>(`/api/admin/modelos/${id}/imagens`, {
+      method: 'POST',
       body: imagem,
       headers: { 'Content-Type': 'image/webp' },
     }),
+  /** Define a ordem das fotos (a primeira é a capa); as que ficarem de fora são apagadas. */
+  ordenarImagensModelo: (id: number, chaves: string[]) =>
+    requisitar<Modelo>(`/api/admin/modelos/${id}/imagens`, { method: 'PUT', body: json({ chaves }) }),
   ordenarModelos: (ids: number[]) =>
     requisitar('/api/admin/modelos/ordem', { method: 'PUT', body: json({ ids }) }),
   apagarModelo: (id: number) => requisitar(`/api/admin/modelos/${id}`, { method: 'DELETE' }),
@@ -232,4 +236,9 @@ export const admin = {
 
 export function urlImagemModelo(imagemKey: string | null): string | null {
   return imagemKey ? `/img/${imagemKey}` : null;
+}
+
+/** Chaves de todas as fotos do modelo, capa primeiro. */
+export function chavesImagensModelo(modelo: Pick<Modelo, 'imagemKey' | 'imagensExtras'>): string[] {
+  return [modelo.imagemKey, ...(modelo.imagensExtras ?? [])].filter((k): k is string => !!k);
 }

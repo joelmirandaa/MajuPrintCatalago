@@ -7,7 +7,7 @@ import type { Modelo as TipoModelo } from '../../compartilhado/tipos';
 import { Alerta } from '../componentes/Alerta';
 import { AvisoQualidade, TextoQualidade } from '../componentes/AvisoQualidade';
 import { Botao, classesBotao } from '../componentes/Botao';
-import { ImagemModelo } from '../componentes/CardModelo';
+import { CarrosselModelo, ImagemModelo } from '../componentes/CardModelo';
 import { EstadoErro } from '../componentes/Estados';
 import { SeletorOpcoes } from '../componentes/SeletorOpcoes';
 import { UploadFoto } from '../componentes/UploadFoto';
@@ -132,7 +132,7 @@ export default function Modelo() {
       </Link>
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         <div className="cartao self-start overflow-hidden p-2">
-          <ImagemModelo modelo={modelo} className="aspect-square w-full rounded-md" />
+          <CarrosselModelo key={modelo.id} modelo={modelo} controles className="aspect-square w-full overflow-hidden rounded-md" />
         </div>
         <div className="cartao space-y-5 p-4 md:p-6">
           <div>

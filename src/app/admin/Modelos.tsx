@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, CopySimple, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import type { Categoria, Modelo } from '../../compartilhado/tipos';
-import { admin, urlImagemModelo } from '../api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, CopySimple, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
+import { MAX_IMAGENS_MODELO, type Categoria, type Modelo } from '../../compartilhado/tipos';
+import { admin, chavesImagensModelo, urlImagemModelo } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { Botao } from '../componentes/Botao';
 import { AreaTexto, Campo } from '../componentes/Campo';
@@ -106,6 +106,15 @@ function Categorias({ categorias, aoMudar }: { categorias: Categoria[]; aoMudar:
 
 // ---------- Formulário de modelo ----------
 
+/** Foto no formulário: já publicada (chave no R2) ou nova, ainda só no navegador. */
+type FotoForm = { id: string; url: string } & ({ chave: string; blob?: undefined } | { chave?: undefined; blob: Blob });
+
+function fotosIniciais(modelo: Modelo | null): FotoForm[] {
+  return modelo ? chavesImagensModelo(modelo).map((chave) => ({ id: chave, chave, url: urlImagemModelo(chave)! })) : [];
+}
+
+const mesmaOrdem = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
+
 interface Rascunho {
   nome: string;
   descricao: string;
@@ -132,28 +141,76 @@ function FormModelo({
     disponivel: modelo?.disponivel ?? true,
     ativo: modelo?.ativo ?? true,
   });
-  const [imagem, setImagem] = useState<Blob | null>(null);
-  const [previa, setPrevia] = useState<string | null>(urlImagemModelo(modelo?.imagemKey ?? null));
+  const [fotos, setFotos] = useState<FotoForm[]>(() => fotosIniciais(modelo));
   const [comprimindo, setComprimindo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  useEffect(() => () => {
-    if (previa?.startsWith('blob:')) URL.revokeObjectURL(previa);
-  }, [previa]);
+  // Libera as prévias locais (blob:) quando o formulário fecha.
+  const fotosAtuais = useRef(fotos);
+  fotosAtuais.current = fotos;
+  useEffect(
+    () => () => {
+      for (const f of fotosAtuais.current) if (f.blob) URL.revokeObjectURL(f.url);
+    },
+    [],
+  );
 
-  async function escolherImagem(arquivo: File) {
+  const vagas = MAX_IMAGENS_MODELO - fotos.length;
+
+  async function escolherImagens(arquivos: File[]) {
+    if (arquivos.length > vagas) {
+      setErro(`Cada modelo aceita no máximo ${MAX_IMAGENS_MODELO} fotos. Só as primeiras ${vagas} foram usadas.`);
+    } else {
+      setErro(null);
+    }
     setComprimindo(true);
-    setErro(null);
     try {
-      const webp = await comprimirParaWebp(arquivo);
-      setImagem(webp);
-      setPrevia(URL.createObjectURL(webp));
+      const novas: FotoForm[] = [];
+      for (const arquivo of arquivos.slice(0, vagas)) {
+        const blob = await comprimirParaWebp(arquivo);
+        novas.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
+      }
+      setFotos((atuais) => [...atuais, ...novas].slice(0, MAX_IMAGENS_MODELO));
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível ler a imagem');
     } finally {
       setComprimindo(false);
     }
+  }
+
+  function removerFoto(id: string) {
+    setFotos((atuais) => {
+      const foto = atuais.find((f) => f.id === id);
+      if (foto?.blob) URL.revokeObjectURL(foto.url);
+      return atuais.filter((f) => f.id !== id);
+    });
+  }
+
+  function moverParaEsquerda(i: number) {
+    if (i === 0) return;
+    setFotos((atuais) => {
+      const nova = [...atuais];
+      [nova[i - 1], nova[i]] = [nova[i]!, nova[i - 1]!];
+      return nova;
+    });
+  }
+
+  /** Publica as fotos: remove as tiradas, envia as novas e grava a ordem final. */
+  async function salvarFotos(salvo: Modelo) {
+    const doServidor = chavesImagensModelo(salvo);
+    const mantidas = fotos.flatMap((f) => (f.chave ? [f.chave] : []));
+    let atual = salvo;
+    if (!mesmaOrdem(mantidas, doServidor)) atual = await admin.ordenarImagensModelo(salvo.id, mantidas);
+    const chaveDe = new Map<string, string>();
+    for (const f of fotos) {
+      if (!f.blob) continue;
+      atual = await admin.adicionarImagemModelo(salvo.id, f.blob);
+      const chaves = chavesImagensModelo(atual);
+      chaveDe.set(f.id, chaves[chaves.length - 1]!);
+    }
+    const ordemFinal = fotos.map((f) => f.chave ?? chaveDe.get(f.id)!);
+    if (!mesmaOrdem(ordemFinal, chavesImagensModelo(atual))) await admin.ordenarImagensModelo(salvo.id, ordemFinal);
   }
 
   async function salvar(e: FormEvent) {
@@ -176,7 +233,7 @@ function FormModelo({
         },
         modelo?.id,
       );
-      if (imagem) await admin.enviarImagemModelo(salvo.id, imagem);
+      await salvarFotos(salvo);
       aoSalvar();
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Erro ao salvar');
@@ -188,26 +245,68 @@ function FormModelo({
   return (
     <form onSubmit={salvar} className="space-y-4 p-4">
       <div>
-        <p className="mb-2 font-bold text-secundaria">Foto do modelo</p>
-        <div className="flex items-center gap-3">
-          <div className="h-24 w-24 shrink-0 overflow-hidden rounded-md bg-fundo-secao">
-            {previa && <img src={previa} alt="Prévia" className="h-full w-full object-cover" />}
-          </div>
-          <label className="inline-flex h-12 cursor-pointer items-center rounded-pilula border-2 border-secundaria px-5 font-bold text-secundaria hover:bg-fundo-secao">
-            {comprimindo ? 'Comprimindo...' : previa ? 'Trocar foto' : 'Escolher foto'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = '';
-                if (f) void escolherImagem(f);
-              }}
-            />
-          </label>
-        </div>
-        <p className="mt-1 text-sm text-texto-suave">Convertida para WebP (máx. 1600 px) no seu navegador antes de enviar.</p>
+        <p className="mb-2 font-bold text-secundaria">
+          Fotos do modelo <span className="font-normal text-texto-suave">(até {MAX_IMAGENS_MODELO})</span>
+        </p>
+        <ul className="flex flex-wrap gap-3">
+          {fotos.map((f, i) => (
+            <li key={f.id} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-fundo-secao">
+              <img src={f.url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+              {i === 0 && (
+                <span className="absolute inset-x-0 bottom-0 bg-secundaria/80 text-center text-xs font-bold text-white">Capa</span>
+              )}
+              <button
+                type="button"
+                aria-label={`Remover foto ${i + 1}`}
+                onClick={() => removerFoto(f.id)}
+                className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-erro shadow"
+              >
+                <X size={16} weight="bold" />
+              </button>
+              {i > 0 && (
+                <button
+                  type="button"
+                  aria-label={`Mover foto ${i + 1} para a esquerda`}
+                  title={i === 1 ? 'Usar como capa' : 'Mover para a esquerda'}
+                  onClick={() => moverParaEsquerda(i)}
+                  className="absolute left-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-secundaria shadow"
+                >
+                  <ArrowLeft size={16} weight="bold" />
+                </button>
+              )}
+            </li>
+          ))}
+          {vagas > 0 && (
+            <li>
+              <label className="grid h-24 w-24 cursor-pointer place-items-center rounded-md border-2 border-dashed border-borda-campo text-center text-sm font-bold text-secundaria hover:bg-fundo-secao">
+                {comprimindo ? (
+                  'Comprimindo...'
+                ) : (
+                  <span className="flex flex-col items-center gap-1">
+                    <Plus size={22} weight="bold" aria-hidden />
+                    {fotos.length === 0 ? 'Escolher fotos' : 'Adicionar'}
+                  </span>
+                )}
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={comprimindo}
+                  onChange={(e) => {
+                    const arquivos = Array.from(e.target.files ?? []);
+                    e.target.value = '';
+                    if (arquivos.length > 0) void escolherImagens(arquivos);
+                  }}
+                />
+              </label>
+            </li>
+          )}
+        </ul>
+        <p className="mt-1 text-sm text-texto-suave">
+          A primeira é a capa. Com mais de uma, as fotos giram em carrossel no catálogo. Convertidas para WebP (máx. 1600 px)
+          no seu navegador antes de enviar.
+        </p>
       </div>
       <Campo rotulo="Nome" value={r.nome} maxLength={120} onChange={(e) => setR({ ...r, nome: e.target.value })} />
       <AreaTexto rotulo="Descrição" value={r.descricao} maxLength={1000} onChange={(e) => setR({ ...r, descricao: e.target.value })} />
