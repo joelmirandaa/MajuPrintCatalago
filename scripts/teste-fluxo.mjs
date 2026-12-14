@@ -164,8 +164,7 @@ console.log('Admin');
 const lista = await api('/api/admin/pedidos?status=novo');
 verificar(lista.status === 200 && lista.corpo.pedidos.some((p) => p.codigo === codigo), 'pedido aparece na lista de novos');
 const det = await api(`/api/admin/pedidos/${codigo}`);
-const precoEsperado = cat.corpo.precos.find((p) => p.modeloId === modelo.id && p.tamanhoId === t1.id && p.papelId === p1.id)
-  ?? cat.corpo.precos.find((p) => p.modeloId === null && p.tamanhoId === t1.id && p.papelId === p1.id);
+const precoEsperado = cat.corpo.precos.find((p) => p.modeloId === modelo.id && p.tamanhoId === t1.id && p.papelId === p1.id);
 verificar(det.corpo.subtotalCentavos === precoEsperado.valorCentavos * 3, 'subtotal recalculado no servidor');
 verificar(det.corpo.itens.length === 3 && det.corpo.itens[1].fotos.length === 2, 'itens e fotos gravados');
 const sobMedida = det.corpo.itens[2];
@@ -240,12 +239,30 @@ verificar(
 );
 const adminCat = await api('/api/admin/catalogo');
 const precosAtuais = adminCat.corpo.precos;
-const putPrecos = await enviarJson('PUT', '/api/admin/precos', {
-  precos: [...precosAtuais, { modeloId: novo.corpo.id, tamanhoId: t1.id, papelId: p1.id, valorCentavos: 1234 }],
+const [t2] = adminCat.corpo.tamanhos.filter((t) => t.id !== t1.id);
+const [p2] = adminCat.corpo.papeis.filter((p) => p.id !== p1.id);
+const putPrecos = await enviarJson('PUT', `/api/admin/modelos/${novo.corpo.id}/precos`, {
+  tamanhos: [{ tamanhoId: t1.id, valorCentavos: 1234 }, { tamanhoId: t2.id, valorCentavos: 2500 }],
+  papelIds: [p1.id, p2.id],
 });
-verificar(putPrecos.status === 200, 'salva tabela de preços inteira');
-const duplicado = await enviarJson('PUT', '/api/admin/precos', { precos: [precosAtuais[0], precosAtuais[0]] });
-verificar(duplicado.status === 400, 'recusa preço duplicado');
+const comNovos = (await api('/api/admin/catalogo')).corpo.precos.filter((p) => p.modeloId === novo.corpo.id);
+verificar(
+  putPrecos.status === 200 &&
+    comNovos.length === 4 &&
+    comNovos.filter((p) => p.tamanhoId === t1.id).every((p) => p.valorCentavos === 1234),
+  'salva tamanhos e valores do modelo para cada papel marcado',
+  comNovos,
+);
+const duplicado = await enviarJson('PUT', `/api/admin/modelos/${novo.corpo.id}/precos`, {
+  tamanhos: [{ tamanhoId: t1.id, valorCentavos: 100 }, { tamanhoId: t1.id, valorCentavos: 200 }],
+  papelIds: [p1.id],
+});
+verificar(duplicado.status === 400, 'recusa tamanho repetido');
+const semModelo = await enviarJson('PUT', '/api/admin/modelos/999999/precos', {
+  tamanhos: [{ tamanhoId: t1.id, valorCentavos: 100 }],
+  papelIds: [p1.id],
+});
+verificar(semModelo.status === 404, 'recusa preços de modelo inexistente');
 const apagado = await api(`/api/admin/modelos/${novo.corpo.id}`, { method: 'DELETE' });
 verificar(apagado.status === 200, 'apaga modelo (e seus preços)');
 const depois = await api('/api/admin/catalogo');
