@@ -1,14 +1,9 @@
 // Regra de preço única, usada no front (exibição) e no Worker (valor oficial do pedido).
 import type { Preco } from './tipos';
 
-export interface TabelaPrecos {
-  precos: readonly Preco[];
-}
-
 /**
- * Preço unitário de um modelo em um tamanho × papel.
- * Um preço específico do modelo substitui o preço base. Sem preço → null (combinação indisponível).
- * Para itens personalizados, use `modeloId = null` apenas se quiser a estimativa base.
+ * Preço unitário de um modelo em um tamanho × papel, definido no cadastro do modelo.
+ * Sem preço (ou sem modelo) → null (combinação indisponível).
  */
 export function precoUnitario(
   precos: readonly Preco[],
@@ -16,13 +11,9 @@ export function precoUnitario(
   tamanhoId: number,
   papelId: number,
 ): number | null {
-  let base: number | null = null;
-  for (const p of precos) {
-    if (p.tamanhoId !== tamanhoId || p.papelId !== papelId) continue;
-    if (modeloId !== null && p.modeloId === modeloId) return p.valorCentavos;
-    if (p.modeloId === null) base = p.valorCentavos;
-  }
-  return base;
+  if (modeloId === null) return null;
+  const p = precos.find((x) => x.modeloId === modeloId && x.tamanhoId === tamanhoId && x.papelId === papelId);
+  return p ? p.valorCentavos : null;
 }
 
 /** Menor preço possível do modelo entre os tamanhos e papéis ativos ("a partir de"). */

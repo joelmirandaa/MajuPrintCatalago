@@ -198,8 +198,8 @@ CREATE TABLE papeis (
   ativo   INTEGER NOT NULL DEFAULT 1
 );
 
--- Preço base por tamanho × papel. modelo_id NULL = vale para todos os modelos.
--- Se existir linha com modelo_id preenchido, ela substitui o preço base para aquele modelo.
+-- Preço de cada modelo por tamanho × papel, salvo no cadastro do modelo.
+-- modelo_id continua aceitando NULL no banco, mas o preço base foi removido (migração 0005).
 CREATE TABLE precos (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   modelo_id       INTEGER REFERENCES modelos(id),

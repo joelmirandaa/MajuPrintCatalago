@@ -1,5 +1,5 @@
 // Criação do pedido: valida fotos da sessão, recalcula preços no servidor e grava tudo no D1.
-import { eq, inArray, isNull, or } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { uploadsDoItem, type EntradaPedido } from '../../compartilhado/esquemas';
 import { NOME_ITEM_PERSONALIZADO, nomeTamanhoPersonalizado, rotuloTamanho } from '../../compartilhado/personalizado';
 import type { Env } from '../env';
@@ -50,9 +50,7 @@ export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPe
         valorCentavos: schema.precos.valorCentavos,
       })
       .from(schema.precos)
-      .where(
-        or(isNull(schema.precos.modeloId), inArray(schema.precos.modeloId, modeloIds.length ? modeloIds : [-1])),
-      ),
+      .where(inArray(schema.precos.modeloId, modeloIds.length ? modeloIds : [-1])),
     db.select().from(schema.config),
   ]);
 

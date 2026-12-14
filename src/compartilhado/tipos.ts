@@ -48,7 +48,7 @@ export interface Papel {
   ativo: boolean;
 }
 
-/** Linha da tabela de preços. `modeloId = null` é o preço base, válido para todos os modelos. */
+/** Preço de um modelo em um tamanho × papel (a coluna no banco aceita NULL, mas não há mais preço base). */
 export interface Preco {
   modeloId: number | null;
   tamanhoId: number;

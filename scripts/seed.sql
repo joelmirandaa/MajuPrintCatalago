@@ -15,10 +15,11 @@ INSERT INTO modelos (id, categoria_id, nome, descricao, disponivel, ordem, criad
   (3, 2, 'Retrato Família (exemplo)', 'Moldura creme com borda arredondada.', 1, 3, 0),
   (4, 3, 'Adesivo Redondo (exemplo)', 'Adesivos recortados em círculo.', 0, 4, 0);
 
+-- Um valor por tamanho, igual para todos os papéis marcados no modelo (como o painel salva).
 INSERT INTO precos (modelo_id, tamanho_id, papel_id, valor_centavos) VALUES
-  (NULL, 1, 1, 500), (NULL, 1, 2, 600), (NULL, 1, 3, 300),
-  (NULL, 2, 1, 1000), (NULL, 2, 2, 1200), (NULL, 2, 3, 600),
-  (NULL, 3, 1, 2000), (NULL, 3, 2, 2400), (NULL, 3, 3, 1200),
-  (3, 1, 1, 700);
+  (1, 1, 1, 500), (1, 1, 3, 500), (1, 2, 1, 1000), (1, 2, 3, 1000),
+  (2, 1, 1, 600), (2, 1, 2, 600), (2, 2, 1, 1200), (2, 2, 2, 1200),
+  (3, 1, 1, 700), (3, 3, 1, 2000),
+  (4, 1, 2, 400);
 
 INSERT OR REPLACE INTO config (chave, valor) VALUES ('whatsapp_numero', '5591900000000');
