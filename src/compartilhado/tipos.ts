@@ -93,11 +93,6 @@ export interface PedidoCriadoResposta {
   linkWhatsapp: string;
 }
 
-export interface ErroResposta {
-  erro: string;
-  detalhes?: unknown;
-}
-
 // ---------- Admin ----------
 
 export interface PedidoResumo {
