@@ -9,7 +9,7 @@ const DDDS = new Set([
 ]);
 
 export const DIGITOS_CELULAR = 11;
-export const EXEMPLO_CELULAR = '(91) 99184-1888';
+export const EXEMPLO_CELULAR = '(DD) 9XXXX-XXXX';
 
 /**
  * Só os dígitos do DDD + número. Remove o código do país quando ele vier junto

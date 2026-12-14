@@ -1,6 +1,6 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { WarningCircle } from '@phosphor-icons/react';
-import { EXEMPLO_CELULAR, mascararCelular, validarCelular } from '../../compartilhado/telefone';
+import { mascararCelular, validarCelular } from '../../compartilhado/telefone';
 
 interface Base {
   rotulo: string;
@@ -103,7 +103,7 @@ export function CampoCelular({
       type="tel"
       inputMode="numeric"
       autoComplete={autoComplete}
-      placeholder={EXEMPLO_CELULAR}
+      placeholder="Seu número"
       value={valor}
       onChange={(e) => {
         const mascarado = mascararCelular(e.target.value);
