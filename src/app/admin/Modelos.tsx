@@ -309,7 +309,14 @@ function FormModelo({
         </p>
       </div>
       <Campo rotulo="Nome" value={r.nome} maxLength={120} onChange={(e) => setR({ ...r, nome: e.target.value })} />
-      <AreaTexto rotulo="Descrição" value={r.descricao} maxLength={1000} onChange={(e) => setR({ ...r, descricao: e.target.value })} />
+      <AreaTexto
+        rotulo="Descrição"
+        value={r.descricao}
+        maxLength={1000}
+        rows={5}
+        ajuda="Use Enter para quebrar linha; a cliente vê do mesmo jeito."
+        onChange={(e) => setR({ ...r, descricao: e.target.value })}
+      />
       <div>
         <label htmlFor="categoria" className="mb-1 block font-bold text-secundaria">
           Categoria

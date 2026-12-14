@@ -138,7 +138,7 @@ export default function Modelo() {
           <div>
             {nomeCategoria && <p className="font-pincel text-xl text-primaria-escura">{nomeCategoria}</p>}
             <h1 className="text-[26px] md:text-[34px]">{modelo.nome}</h1>
-            {modelo.descricao && <p className="mt-2 text-texto-suave">{modelo.descricao}</p>}
+            {modelo.descricao && <p className="mt-2 whitespace-pre-line text-texto-suave">{modelo.descricao}</p>}
           </div>
 
           {!modelo.disponivel && (
