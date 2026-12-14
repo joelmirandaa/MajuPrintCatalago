@@ -6,6 +6,10 @@
   html {
     -webkit-text-size-adjust: 100%;
   }
+  /* Por padrão o fieldset não encolhe (min-width: min-content): uma fileira que rola para o lado alargaria a página. */
+  fieldset {
+    min-width: 0;
+  }
   body {
     @apply bg-fundo font-corpo text-base leading-[1.6] text-texto antialiased;
   }

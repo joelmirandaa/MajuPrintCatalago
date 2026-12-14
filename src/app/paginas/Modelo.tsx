@@ -25,7 +25,8 @@ export const MANTER_ROLAGEM = { manterRolagem: true } as const;
 function SeletorModelo({ atual, modelos }: { atual: TipoModelo; modelos: TipoModelo[] }) {
   const navegar = useNavigate();
   return (
-    <fieldset>
+    // min-w-0: um <fieldset> não encolhe por padrão, e a fileira de modelos alargaria a página inteira.
+    <fieldset className="min-w-0">
       <legend className="mb-2 font-bold text-secundaria">Modelo</legend>
       <div role="radiogroup" aria-label="Modelo" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {modelos.map((m) => {
@@ -134,11 +135,11 @@ export default function Modelo() {
       <Link to="/" className="inline-flex h-11 items-center gap-1 font-bold text-primaria-escura">
         <ArrowLeft size={20} weight="bold" aria-hidden /> Catálogo
       </Link>
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
-        <div className="cartao self-start overflow-hidden p-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+        <div className="cartao min-w-0 self-start overflow-hidden p-2">
           <CarrosselModelo key={modelo.id} modelo={modelo} controles className="aspect-square w-full overflow-hidden rounded-md" />
         </div>
-        <div className="cartao space-y-5 p-4 md:p-6">
+        <div className="cartao min-w-0 space-y-5 p-4 md:p-6">
           <div>
             {nomeCategoria && <p className="font-pincel text-xl text-primaria-escura">{nomeCategoria}</p>}
             <h1 className="text-[26px] md:text-[34px]">{modelo.nome}</h1>
