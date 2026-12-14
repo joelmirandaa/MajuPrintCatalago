@@ -3,3 +3,5 @@ SESSAO_SEGREDO=troque-por-um-segredo-longo-e-aleatorio
 # Segredo de teste do Turnstile (sempre aprova)
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 
+# Chave de teste do Turnstile (sempre aprova); sobrescreve a real do wrangler.jsonc em dev.
+TURNSTILE_SITE_KEY=1x00000000000000000000AA

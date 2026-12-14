@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "majuprint-catalogo",
+  "name": "catalogo",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "catalogo-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "80ffa176-1d06-49e8-b7f3-a40bcd4e15f6",
       "migrations_dir": "migrations"
     }
   ],
@@ -21,7 +21,7 @@
   "observability": { "enabled": true },
   "vars": {
     // Preencher com os valores reais do painel do Cloudflare (seção 13 do estrutura.md).
-    // Chave de teste do Turnstile (sempre aprova). Trocar pela chave real em produção.
-    "TURNSTILE_SITE_KEY": "1x00000000000000000000AA"
+    // Site key real do Turnstile. Em dev, o .dev.vars sobrescreve com a chave de teste.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGueiyrQNYNO_eIF"
   }
 }
