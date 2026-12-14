@@ -263,6 +263,17 @@ const semModelo = await enviarJson('PUT', '/api/admin/modelos/999999/precos', {
   papelIds: [p1.id],
 });
 verificar(semModelo.status === 404, 'recusa preços de modelo inexistente');
+const novoTamanho = await enviarJson('POST', '/api/admin/tamanhos', { larguraCm: 13, alturaCm: 18.5, ordem: 99, ativo: true });
+verificar(novoTamanho.status === 201 && novoTamanho.corpo.nome === '13 × 18,5 cm', 'cria tamanho só com as medidas (nome gerado)', novoTamanho.corpo);
+verificar(
+  (await enviarJson('POST', '/api/admin/tamanhos', { larguraCm: 13, alturaCm: 18.5, ordem: 99, ativo: true })).status === 409,
+  'recusa tamanho com medidas repetidas',
+);
+verificar(
+  (await enviarJson('POST', '/api/admin/tamanhos', { nome: 'Sem medidas', ordem: 99, ativo: true })).status === 400,
+  'recusa tamanho sem largura e altura',
+);
+verificar((await api(`/api/admin/tamanhos/${novoTamanho.corpo.id}`, { method: 'DELETE' })).status === 200, 'apaga tamanho');
 const apagado = await api(`/api/admin/modelos/${novo.corpo.id}`, { method: 'DELETE' });
 verificar(apagado.status === 200, 'apaga modelo (e seus preços)');
 const depois = await api('/api/admin/catalogo');

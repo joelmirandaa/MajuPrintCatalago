@@ -184,7 +184,7 @@ CREATE TABLE modelos (
 
 CREATE TABLE tamanhos (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,
-  nome    TEXT    NOT NULL,                  -- ex.: "10×15"
+  nome    TEXT    NOT NULL,                  -- gerado pelas medidas: "10 × 15 cm" (o painel só pede largura e altura)
   largura_cm REAL,                           -- usado no aviso de qualidade
   altura_cm  REAL,
   ordem   INTEGER NOT NULL DEFAULT 0,

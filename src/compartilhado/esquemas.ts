@@ -145,10 +145,10 @@ export const esquemaOrdemModelos = z.object({
   ids: z.array(id).max(1000),
 });
 
+/** Tamanho = só largura × altura; o servidor grava o nome a partir das medidas ("10 × 15 cm"). */
 export const esquemaTamanho = z.object({
-  nome: textoObrigatorio(40, 'Informe o nome'),
-  larguraCm: z.number().positive().max(500).nullable(),
-  alturaCm: z.number().positive().max(500).nullable(),
+  larguraCm: z.number({ message: 'Informe a largura em cm' }).positive('Informe a largura em cm').max(500),
+  alturaCm: z.number({ message: 'Informe a altura em cm' }).positive('Informe a altura em cm').max(500),
   ordem: z.number().int().min(0).max(10000).default(0),
   ativo: z.boolean().default(true),
 });

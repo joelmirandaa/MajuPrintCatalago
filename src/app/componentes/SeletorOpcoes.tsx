@@ -1,14 +1,14 @@
 // Tamanho, acabamento (papel) e quantidade (+/−).
 import { useId, type ReactNode } from 'react';
 import { Minus, Plus } from '@phosphor-icons/react';
-import { formatarMedidas } from '../../compartilhado/personalizado';
+import { rotuloTamanho } from '../../compartilhado/personalizado';
 import type { Papel, Tamanho } from '../../compartilhado/tipos';
 
 interface OpcaoChip {
   id: number;
   nome: string;
-  /** Linha menor abaixo do nome (ex.: medidas em cm). */
-  detalhe?: string;
+  /** Texto maior e em caixa alta (ex.: medidas do tamanho). */
+  destaque?: boolean;
   desabilitado?: boolean;
 }
 
@@ -41,16 +41,9 @@ function GrupoChips({
             aria-checked={valor === o.id}
             disabled={o.desabilitado}
             onClick={() => aoMudar(o.id)}
-            className={`chip ${valor === o.id ? 'chip-ativo' : 'bg-white hover:border-primaria'} disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through`}
+            className={`chip ${o.destaque ? 'h-12 px-5 text-lg uppercase tracking-wide' : ''} ${valor === o.id ? 'chip-ativo' : 'bg-white hover:border-primaria'} disabled:cursor-not-allowed disabled:opacity-40 disabled:line-through`}
           >
-            {o.detalhe ? (
-              <span className="flex flex-col items-center leading-tight">
-                <span>{o.nome}</span>
-                <span className="text-xs font-normal opacity-80">{o.detalhe}</span>
-              </span>
-            ) : (
-              o.nome
-            )}
+            {o.nome}
           </button>
         ))}
         {extra}
@@ -138,8 +131,8 @@ export function SeletorOpcoes(p: Props) {
           rotulo="Tamanho"
           opcoes={p.tamanhos.map((t) => ({
             id: t.id,
-            nome: t.nome,
-            detalhe: t.larguraCm && t.alturaCm ? formatarMedidas(t.larguraCm, t.alturaCm) : undefined,
+            nome: rotuloTamanho(t),
+            destaque: true,
             desabilitado: p.tamanhoDisponivel ? !p.tamanhoDisponivel(t.id) : false,
           }))}
           valor={p.tamanhoPersonalizado?.ativo ? null : p.tamanhoId}

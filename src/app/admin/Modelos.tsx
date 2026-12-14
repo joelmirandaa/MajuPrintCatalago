@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, CopySimple, Crop, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
 import { formatarCentavos, textoParaCentavos } from '../../compartilhado/dinheiro';
-import { formatarMedidas } from '../../compartilhado/personalizado';
+import { rotuloTamanho } from '../../compartilhado/personalizado';
 import { MAX_IMAGENS_MODELO, type Categoria, type Modelo, type Papel, type Preco, type Tamanho } from '../../compartilhado/tipos';
 import { admin, chavesImagensModelo, urlImagemModelo } from '../api';
 import { Alerta } from '../componentes/Alerta';
@@ -295,7 +295,7 @@ function FormModelo({
       if (texto === undefined) continue;
       const centavos = textoParaCentavos(texto);
       if (centavos === null || centavos === 0) {
-        setErro(`Informe o valor do tamanho ${t.nome}`);
+        setErro(`Informe o valor do tamanho ${rotuloTamanho(t)}`);
         return;
       }
       tamanhosPreco.push({ tamanhoId: t.id, valorCentavos: centavos });
@@ -479,17 +479,14 @@ function FormModelo({
                         className="h-5 w-5 accent-primaria-escura"
                       />
                       <span className={t.ativo ? '' : 'text-texto-suave line-through'}>
-                        <span className="font-bold">{t.nome}</span>
-                        {t.larguraCm && t.alturaCm ? (
-                          <span className="ml-2 text-texto-suave">{formatarMedidas(t.larguraCm, t.alturaCm)}</span>
-                        ) : null}
+                        <span className="font-bold">{rotuloTamanho(t)}</span>
                       </span>
                     </label>
                     {marcado && (
                       <div className="relative w-36">
                         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave">R$</span>
                         <input
-                          aria-label={`Valor do tamanho ${t.nome}`}
+                          aria-label={`Valor do tamanho ${rotuloTamanho(t)}`}
                           inputMode="decimal"
                           className="campo pl-10"
                           placeholder="0,00"
@@ -569,7 +566,7 @@ export default function Modelos() {
     dados.tamanhos
       .flatMap((t) => {
         const valores = dados.precos.filter((p) => p.modeloId === m.id && p.tamanhoId === t.id).map((p) => p.valorCentavos);
-        return valores.length > 0 ? [`${t.nome} ${formatarCentavos(Math.min(...valores))}`] : [];
+        return valores.length > 0 ? [`${rotuloTamanho(t)} ${formatarCentavos(Math.min(...valores))}`] : [];
       })
       .join(' · ');
 

@@ -1,6 +1,6 @@
 // Rotas do painel: todas exigem sessão de admin válida (middlewares/adminAuth.ts), conferida no D1.
-import { Hono } from 'hono';
-import { asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   esquemaCategoria,
   esquemaConfig,
@@ -12,6 +12,7 @@ import {
   esquemaStatus,
   esquemaTamanho,
 } from '../../compartilhado/esquemas';
+import { formatarMedidas } from '../../compartilhado/personalizado';
 import { MAX_IMAGENS_MODELO } from '../../compartilhado/tipos';
 import type {
   FotoPedido,
@@ -354,18 +355,30 @@ rotasAdmin.delete('/modelos/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-rotasAdmin.post('/tamanhos', async (c) => {
+/** Valida o tamanho, recusa medidas repetidas e devolve os dados com o nome gerado pelas medidas. */
+async function lerTamanho(c: Context<AppEnv>, idAtual?: number) {
   const dados = await lerJson(c, esquemaTamanho);
+  const repetido = await criarDb(c.env.DB)
+    .select({ id: schema.tamanhos.id })
+    .from(schema.tamanhos)
+    .where(and(eq(schema.tamanhos.larguraCm, dados.larguraCm), eq(schema.tamanhos.alturaCm, dados.alturaCm)));
+  if (repetido.some((t) => t.id !== idAtual)) throw new ErroHttp(409, 'Já existe um tamanho com essas medidas');
+  return { ...dados, nome: formatarMedidas(dados.larguraCm, dados.alturaCm) };
+}
+
+rotasAdmin.post('/tamanhos', async (c) => {
+  const dados = await lerTamanho(c);
   const [novo] = await criarDb(c.env.DB).insert(schema.tamanhos).values(dados).returning();
   return c.json(novo, 201);
 });
 
 rotasAdmin.put('/tamanhos/:id', async (c) => {
-  const dados = await lerJson(c, esquemaTamanho);
+  const id = lerIdParam(c);
+  const dados = await lerTamanho(c, id);
   const [atual] = await criarDb(c.env.DB)
     .update(schema.tamanhos)
     .set(dados)
-    .where(eq(schema.tamanhos.id, lerIdParam(c)))
+    .where(eq(schema.tamanhos.id, id))
     .returning();
   if (!atual) throw new ErroHttp(404, 'Tamanho não encontrado');
   return c.json(atual);

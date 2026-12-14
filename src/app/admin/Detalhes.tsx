@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, Trash } from '@phosphor-icons/react';
+import { lerMedidaCm, rotuloTamanho } from '../../compartilhado/personalizado';
 import type { Papel, Tamanho } from '../../compartilhado/tipos';
 import { admin } from '../api';
 import { Alerta } from '../componentes/Alerta';
@@ -10,7 +11,7 @@ import { useCarregar } from '../util/useCarregar';
 // ---------- Tamanhos e papéis ----------
 
 function ListaTamanhos({ tamanhos, aoMudar }: { tamanhos: Tamanho[]; aoMudar: () => void }) {
-  const [novo, setNovo] = useState({ nome: '', larguraCm: '', alturaCm: '' });
+  const [novo, setNovo] = useState({ larguraCm: '', alturaCm: '' });
   const [erro, setErro] = useState<string | null>(null);
 
   async function executar(acao: () => Promise<unknown>) {
@@ -22,7 +23,8 @@ function ListaTamanhos({ tamanhos, aoMudar }: { tamanhos: Tamanho[]; aoMudar: ()
       setErro(e instanceof Error ? e.message : 'Erro');
     }
   }
-  const numero = (s: string) => (s.trim() ? Number(s.replace(',', '.')) || null : null);
+  const largura = lerMedidaCm(novo.larguraCm);
+  const altura = lerMedidaCm(novo.alturaCm);
 
   return (
     <section className="cartao space-y-3 p-4 md:p-6" aria-labelledby="t-tamanhos">
@@ -33,16 +35,15 @@ function ListaTamanhos({ tamanhos, aoMudar }: { tamanhos: Tamanho[]; aoMudar: ()
         {tamanhos.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
             <span className={`flex-1 font-bold ${t.ativo ? '' : 'text-texto-suave line-through'}`}>
-              {t.nome}
-              {t.larguraCm && t.alturaCm ? <span className="ml-2 font-normal text-texto-suave">{t.larguraCm}×{t.alturaCm} cm</span> : null}
+              {rotuloTamanho(t)}
             </span>
-            <Botao tamanho="pequeno" variante="fantasma" onClick={() => void executar(() => admin.salvarTamanho({ ...t, ativo: !t.ativo }, t.id))}>
+            <Botao tamanho="pequeno" variante="fantasma" onClick={() => void executar(() => admin.salvarTamanho({ larguraCm: t.larguraCm, alturaCm: t.alturaCm, ordem: t.ordem, ativo: !t.ativo }, t.id))}>
               {t.ativo ? 'Desativar' : 'Ativar'}
             </Botao>
             <button
               type="button"
-              aria-label={`Apagar tamanho ${t.nome}`}
-              onClick={() => window.confirm(`Apagar o tamanho ${t.nome}? Ele sai de todos os modelos que o usam.`) && void executar(() => admin.apagarTamanho(t.id))}
+              aria-label={`Apagar tamanho ${rotuloTamanho(t)}`}
+              onClick={() => window.confirm(`Apagar o tamanho ${rotuloTamanho(t)}? Ele sai de todos os modelos que o usam.`) && void executar(() => admin.apagarTamanho(t.id))}
               className="grid h-11 w-11 place-items-center rounded-full text-erro hover:bg-erro/10"
             >
               <Trash size={20} weight="bold" />
@@ -51,31 +52,25 @@ function ListaTamanhos({ tamanhos, aoMudar }: { tamanhos: Tamanho[]; aoMudar: ()
         ))}
       </ul>
       <form
-        className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_100px_100px_auto]"
+        className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:grid-cols-[1fr_auto_1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!novo.nome.trim()) return;
+          if (largura === null || altura === null) return;
           void executar(async () => {
-            await admin.salvarTamanho({
-              nome: novo.nome.trim(),
-              larguraCm: numero(novo.larguraCm),
-              alturaCm: numero(novo.alturaCm),
-              ordem: tamanhos.length + 1,
-              ativo: true,
-            });
-            setNovo({ nome: '', larguraCm: '', alturaCm: '' });
+            await admin.salvarTamanho({ larguraCm: largura, alturaCm: altura, ordem: tamanhos.length + 1, ativo: true });
+            setNovo({ larguraCm: '', alturaCm: '' });
           });
         }}
       >
-        <input aria-label="Nome do tamanho" className="campo col-span-2 sm:col-span-1" placeholder="Nome (ex.: 10×15)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} maxLength={40} />
-        <input aria-label="Largura em cm" className="campo" inputMode="decimal" placeholder="Larg. cm" value={novo.larguraCm} onChange={(e) => setNovo({ ...novo, larguraCm: e.target.value })} />
-        <input aria-label="Altura em cm" className="campo" inputMode="decimal" placeholder="Alt. cm" value={novo.alturaCm} onChange={(e) => setNovo({ ...novo, alturaCm: e.target.value })} />
-        <Botao type="submit" className="col-span-2 sm:col-span-1" disabled={!novo.nome.trim()} icone={<Plus size={20} weight="bold" aria-hidden />}>
+        <input aria-label="Largura em cm" className="campo" inputMode="decimal" placeholder="Larg. (cm)" value={novo.larguraCm} onChange={(e) => setNovo({ ...novo, larguraCm: e.target.value })} />
+        <span aria-hidden className="font-bold text-texto-suave">×</span>
+        <input aria-label="Altura em cm" className="campo" inputMode="decimal" placeholder="Alt. (cm)" value={novo.alturaCm} onChange={(e) => setNovo({ ...novo, alturaCm: e.target.value })} />
+        <Botao type="submit" className="col-span-3 sm:col-span-1" disabled={largura === null || altura === null} icone={<Plus size={20} weight="bold" aria-hidden />}>
           Adicionar
         </Botao>
       </form>
       <p className="text-sm text-texto-suave">
-        A cliente vê o nome e as medidas em cm. Largura e altura também são usadas no aviso de qualidade da foto.
+        Informe só a largura e a altura em cm (ex.: 10 × 15). A cliente vê o tamanho assim, em destaque. As medidas também são usadas no aviso de qualidade da foto.
       </p>
       {erro && <Alerta tipo="erro">{erro}</Alerta>}
     </section>

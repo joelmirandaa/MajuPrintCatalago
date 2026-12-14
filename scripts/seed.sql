@@ -4,7 +4,7 @@ INSERT INTO categorias (id, nome, ordem) VALUES
   (1, 'Polaroid', 1), (2, 'Porta-retrato', 2), (3, 'Adesivos', 3);
 
 INSERT INTO tamanhos (id, nome, largura_cm, altura_cm, ordem) VALUES
-  (1, '10×15', 10, 15, 1), (2, '15×21', 15, 21, 2), (3, '20×30', 20, 30, 3);
+  (1, '10 × 15 cm', 10, 15, 1), (2, '15 × 21 cm', 15, 21, 2), (3, '20 × 30 cm', 20, 30, 3);
 
 INSERT INTO papeis (id, nome, ordem) VALUES
   (1, 'Fotográfico', 1), (2, 'Adesivo', 2), (3, 'Comum', 3);

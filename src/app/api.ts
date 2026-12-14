@@ -202,7 +202,7 @@ export const admin = {
   apagarModelo: (id: number) => requisitar(`/api/admin/modelos/${id}`, { method: 'DELETE' }),
   duplicarModelo: (id: number) => requisitar<Modelo>(`/api/admin/modelos/${id}/duplicar`, { method: 'POST' }),
 
-  salvarTamanho: (dados: Omit<Tamanho, 'id'>, id?: number) =>
+  salvarTamanho: (dados: Omit<Tamanho, 'id' | 'nome'>, id?: number) =>
     requisitar<Tamanho>(id ? `/api/admin/tamanhos/${id}` : '/api/admin/tamanhos', {
       method: id ? 'PUT' : 'POST',
       body: json(dados),
