@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, CopySimple, Crop, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
-import { MAX_IMAGENS_MODELO, type Categoria, type Modelo } from '../../compartilhado/tipos';
+import { formatarCentavos, textoParaCentavos } from '../../compartilhado/dinheiro';
+import { formatarMedidas } from '../../compartilhado/personalizado';
+import { MAX_IMAGENS_MODELO, type Categoria, type Modelo, type Papel, type Preco, type Tamanho } from '../../compartilhado/tipos';
 import { admin, chavesImagensModelo, urlImagemModelo } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { Botao } from '../componentes/Botao';
@@ -120,6 +123,24 @@ function fotosIniciais(modelo: Modelo | null): FotoForm[] {
   return modelo ? chavesImagensModelo(modelo).map((chave) => ({ id: chave, chave, url: urlImagemModelo(chave)! })) : [];
 }
 
+/** Valores digitados por tamanho marcado no modelo (chave = id do tamanho). */
+type ValoresTamanho = Record<number, string>;
+
+const paraTexto = (c: number) => (c / 100).toFixed(2).replace('.', ',');
+
+/** Lê os preços já gravados do modelo: um valor por tamanho e os papéis marcados. */
+function precosIniciais(modelo: Modelo | null, precos: Preco[]) {
+  const doModelo = modelo ? precos.filter((p) => p.modeloId === modelo.id) : [];
+  const valores: ValoresTamanho = {};
+  let valoresDiferentes = false;
+  for (const p of doModelo) {
+    const texto = paraTexto(p.valorCentavos);
+    if (valores[p.tamanhoId] === undefined) valores[p.tamanhoId] = texto;
+    else if (valores[p.tamanhoId] !== texto) valoresDiferentes = true;
+  }
+  return { valores, papeis: [...new Set(doModelo.map((p) => p.papelId))], valoresDiferentes };
+}
+
 const mesmaOrdem = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
 
 interface Rascunho {
@@ -133,14 +154,23 @@ interface Rascunho {
 function FormModelo({
   modelo,
   categorias,
+  tamanhos,
+  papeis,
+  precos,
   proximaOrdem,
   aoSalvar,
 }: {
   modelo: Modelo | null;
   categorias: Categoria[];
+  tamanhos: Tamanho[];
+  papeis: Papel[];
+  precos: Preco[];
   proximaOrdem: number;
   aoSalvar: () => void;
 }) {
+  const [inicio] = useState(() => precosIniciais(modelo, precos));
+  const [valores, setValores] = useState<ValoresTamanho>(inicio.valores);
+  const [papeisMarcados, setPapeisMarcados] = useState<number[]>(inicio.papeis);
   const [r, setR] = useState<Rascunho>({
     nome: modelo?.nome ?? '',
     descricao: modelo?.descricao ?? '',
@@ -259,6 +289,26 @@ function FormModelo({
       setErro('Informe o nome do modelo');
       return;
     }
+    const tamanhosPreco: { tamanhoId: number; valorCentavos: number }[] = [];
+    for (const t of tamanhos) {
+      const texto = valores[t.id];
+      if (texto === undefined) continue;
+      const centavos = textoParaCentavos(texto);
+      if (centavos === null || centavos === 0) {
+        setErro(`Informe o valor do tamanho ${t.nome}`);
+        return;
+      }
+      tamanhosPreco.push({ tamanhoId: t.id, valorCentavos: centavos });
+    }
+    const papelIds = papeis.filter((p) => papeisMarcados.includes(p.id)).map((p) => p.id);
+    if (tamanhosPreco.length === 0) {
+      setErro('Marque pelo menos um tamanho e informe o valor');
+      return;
+    }
+    if (papelIds.length === 0) {
+      setErro('Marque pelo menos um tipo de papel');
+      return;
+    }
     setSalvando(true);
     setErro(null);
     try {
@@ -273,6 +323,7 @@ function FormModelo({
         },
         modelo?.id,
       );
+      await admin.salvarPrecosModelo(salvo.id, { tamanhos: tamanhosPreco, papelIds });
       await salvarFotos(salvo);
       aoSalvar();
     } catch (e) {
@@ -397,6 +448,101 @@ function FormModelo({
           ))}
         </select>
       </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1 font-bold text-secundaria">Tamanhos e valores</legend>
+        {tamanhos.length === 0 ? (
+          <Alerta tipo="alerta">
+            Nenhum tamanho cadastrado.{' '}
+            <Link to="/admin/detalhes" className="font-bold underline">
+              Cadastre em Detalhes
+            </Link>
+            .
+          </Alerta>
+        ) : (
+          <ul className="space-y-2">
+            {tamanhos
+              .filter((t) => t.ativo || valores[t.id] !== undefined)
+              .map((t) => {
+                const marcado = valores[t.id] !== undefined;
+                return (
+                  <li key={t.id} className="flex flex-wrap items-center gap-2">
+                    <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={marcado}
+                        onChange={(e) => {
+                          const novo = { ...valores };
+                          if (e.target.checked) novo[t.id] = '';
+                          else delete novo[t.id];
+                          setValores(novo);
+                        }}
+                        className="h-5 w-5 accent-primaria-escura"
+                      />
+                      <span className={t.ativo ? '' : 'text-texto-suave line-through'}>
+                        <span className="font-bold">{t.nome}</span>
+                        {t.larguraCm && t.alturaCm ? (
+                          <span className="ml-2 text-texto-suave">{formatarMedidas(t.larguraCm, t.alturaCm)}</span>
+                        ) : null}
+                      </span>
+                    </label>
+                    {marcado && (
+                      <div className="relative w-36">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave">R$</span>
+                        <input
+                          aria-label={`Valor do tamanho ${t.nome}`}
+                          inputMode="decimal"
+                          className="campo pl-10"
+                          placeholder="0,00"
+                          value={valores[t.id]}
+                          onChange={(e) => setValores({ ...valores, [t.id]: e.target.value })}
+                        />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        {inicio.valoresDiferentes && (
+          <p className="text-sm text-texto-suave">
+            Este modelo tinha valores diferentes por papel. Agora é um valor por tamanho, que vale para todos os papéis
+            marcados.
+          </p>
+        )}
+      </fieldset>
+      <fieldset>
+        <legend className="mb-1 font-bold text-secundaria">Tipo de papel (acabamento)</legend>
+        {papeis.length === 0 ? (
+          <Alerta tipo="alerta">
+            Nenhum tipo de papel cadastrado.{' '}
+            <Link to="/admin/detalhes" className="font-bold underline">
+              Cadastre em Detalhes
+            </Link>
+            .
+          </Alerta>
+        ) : (
+          <div className="flex flex-wrap gap-x-5">
+            {papeis
+              .filter((p) => p.ativo || papeisMarcados.includes(p.id))
+              .map((p) => (
+                <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    checked={papeisMarcados.includes(p.id)}
+                    onChange={(e) =>
+                      setPapeisMarcados(
+                        e.target.checked ? [...papeisMarcados, p.id] : papeisMarcados.filter((x) => x !== p.id),
+                      )
+                    }
+                    className="h-5 w-5 accent-primaria-escura"
+                  />
+                  <span className={`font-bold ${p.ativo ? '' : 'text-texto-suave line-through'}`}>{p.nome}</span>
+                </label>
+              ))}
+          </div>
+        )}
+        <p className="mt-1 text-sm text-texto-suave">A cliente escolhe entre os papéis marcados; o valor é o do tamanho.</p>
+      </fieldset>
       <Interruptor rotulo="Disponível (desmarque para “Esgotado”)" valor={r.disponivel} aoMudar={(v) => setR({ ...r, disponivel: v })} />
       <Interruptor rotulo="Visível no catálogo" valor={r.ativo} aoMudar={(v) => setR({ ...r, ativo: v })} />
       {erro && <Alerta tipo="erro">{erro}</Alerta>}
@@ -418,6 +564,14 @@ export default function Modelos() {
   if (erro || !dados) return <EstadoErro mensagem={erro ?? 'Erro'} aoTentarDeNovo={() => void recarregar()} />;
 
   const nomeCategoria = (id: number | null) => dados.categorias.find((c) => c.id === id)?.nome ?? 'Sem categoria';
+  /** "10×15 R$ 5,00 · 15×21 R$ 10,00" — tamanhos e menor valor de cada um, para a lista. */
+  const resumoPrecos = (m: Modelo) =>
+    dados.tamanhos
+      .flatMap((t) => {
+        const valores = dados.precos.filter((p) => p.modeloId === m.id && p.tamanhoId === t.id).map((p) => p.valorCentavos);
+        return valores.length > 0 ? [`${t.nome} ${formatarCentavos(Math.min(...valores))}`] : [];
+      })
+      .join(' · ');
 
   async function mover(indice: number, direcao: -1 | 1) {
     if (!dados) return;
@@ -475,6 +629,9 @@ export default function Modelos() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-bold text-secundaria">{m.nome}</p>
                   <p className="text-sm text-texto-suave">{nomeCategoria(m.categoriaId)}</p>
+                  <p className="truncate text-sm text-texto-suave">
+                    {resumoPrecos(m) || <span className="font-bold text-erro">Sem tamanho e valor</span>}
+                  </p>
                   <div className="mt-1 flex gap-1">
                     {!m.disponivel && <span className="rounded-pilula bg-destaque px-2 text-sm font-bold">Esgotado</span>}
                     {!m.ativo && <span className="rounded-pilula bg-borda px-2 text-sm font-bold text-texto-suave">Oculto</span>}
@@ -511,6 +668,9 @@ export default function Modelos() {
             key={editando === 'novo' ? 'novo' : editando.id}
             modelo={editando === 'novo' ? null : editando}
             categorias={dados.categorias}
+            tamanhos={dados.tamanhos}
+            papeis={dados.papeis}
+            precos={dados.precos}
             proximaOrdem={dados.modelos.length + 1}
             aoSalvar={() => {
               setEditando(null);

@@ -54,3 +54,8 @@ export function validarMedida(eixo: Eixo, texto: string): string | null {
 export function nomeTamanhoPersonalizado(larguraCm: number, alturaCm: number): string {
   return `Tamanho personalizado: ${formatarMedidas(larguraCm, alturaCm)}`;
 }
+
+/** "Mini (5,4 × 8,6 cm)": nome do tamanho com as medidas, quando cadastradas. */
+export function rotuloTamanho(t: { nome: string; larguraCm: number | null; alturaCm: number | null }): string {
+  return t.larguraCm && t.alturaCm ? `${t.nome} (${formatarMedidas(t.larguraCm, t.alturaCm)})` : t.nome;
+}

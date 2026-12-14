@@ -1,5 +1,5 @@
 // Funções de acesso à API. Toda falha vira um ErroApi com mensagem amigável.
-import type { EntradaLogin, EntradaPedido, EntradaTrocaSenha } from '../compartilhado/esquemas';
+import type { EntradaLogin, EntradaPedido, EntradaTrocaSenha, PrecosModelo } from '../compartilhado/esquemas';
 import type {
   AdminSessao,
   CatalogoAdminResposta,
@@ -13,7 +13,6 @@ import type {
   Papel,
   PedidoCompleto,
   PedidoCriadoResposta,
-  Preco,
   SessaoResposta,
   StatusPedido,
   Tamanho,
@@ -217,7 +216,9 @@ export const admin = {
     }),
   apagarPapel: (id: number) => requisitar(`/api/admin/papeis/${id}`, { method: 'DELETE' }),
 
-  salvarPrecos: (precos: Preco[]) => requisitar('/api/admin/precos', { method: 'PUT', body: json({ precos }) }),
+  /** Preços do modelo: um valor por tamanho, válido para todos os papéis marcados. */
+  salvarPrecosModelo: (id: number, dados: PrecosModelo) =>
+    requisitar(`/api/admin/modelos/${id}/precos`, { method: 'PUT', body: json(dados) }),
 
   config: () => requisitar<ConfigCompleta>('/api/admin/config'),
   salvarConfig: (dados: ConfigCompleta) =>

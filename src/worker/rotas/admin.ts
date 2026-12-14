@@ -8,7 +8,7 @@ import {
   esquemaModelo,
   esquemaOrdemModelos,
   esquemaPapel,
-  esquemaPrecos,
+  esquemaPrecosModelo,
   esquemaStatus,
   esquemaTamanho,
 } from '../../compartilhado/esquemas';
@@ -408,22 +408,29 @@ rotasAdmin.delete('/papeis/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-/** Substitui a tabela de preços inteira de uma vez, em uma única transação (batch). */
-rotasAdmin.put('/precos', async (c) => {
-  const { precos } = await lerJson(c, esquemaPrecos);
-  const chaves = new Set<string>();
-  for (const p of precos) {
-    const chave = `${p.modeloId ?? 'base'}:${p.tamanhoId}:${p.papelId}`;
-    if (chaves.has(chave)) throw new ErroHttp(400, 'Preço duplicado para a mesma combinação');
-    chaves.add(chave);
-  }
+/** Substitui os preços do modelo: cada tamanho marcado × cada papel marcado, com o valor do tamanho. */
+rotasAdmin.put('/modelos/:id/precos', async (c) => {
+  const id = lerIdParam(c);
+  const { tamanhos, papelIds } = await lerJson(c, esquemaPrecosModelo);
   const db = criarDb(c.env.DB);
+  const [[modelo], tams, paps] = await db.batch([
+    db.select({ id: schema.modelos.id }).from(schema.modelos).where(eq(schema.modelos.id, id)),
+    db.select({ id: schema.tamanhos.id }).from(schema.tamanhos),
+    db.select({ id: schema.papeis.id }).from(schema.papeis),
+  ]);
+  if (!modelo) throw new ErroHttp(404, 'Modelo não encontrado');
+  const tamanhosExistentes = new Set(tams.map((t) => t.id));
+  const papeisExistentes = new Set(paps.map((p) => p.id));
+  if (tamanhos.some((t) => !tamanhosExistentes.has(t.tamanhoId)) || papelIds.some((p) => !papeisExistentes.has(p))) {
+    throw new ErroHttp(409, 'Um tamanho ou papel não existe mais. Recarregue a página.');
+  }
+  const linhas = tamanhos.flatMap((t) =>
+    papelIds.map((papelId) => ({ modeloId: id, tamanhoId: t.tamanhoId, papelId, valorCentavos: t.valorCentavos })),
+  );
   // D1 aceita até 100 parâmetros por consulta: 4 colunas × 24 linhas = 96.
   const insercoes = [];
-  for (let i = 0; i < precos.length; i += 24) {
-    insercoes.push(db.insert(schema.precos).values(precos.slice(i, i + 24)));
-  }
-  await db.batch([db.delete(schema.precos), ...insercoes]);
+  for (let i = 0; i < linhas.length; i += 24) insercoes.push(db.insert(schema.precos).values(linhas.slice(i, i + 24)));
+  await db.batch([db.delete(schema.precos).where(eq(schema.precos.modeloId, id)), ...insercoes]);
   return c.json({ ok: true });
 });
 

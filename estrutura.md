@@ -132,7 +132,7 @@ catalogo/
       │  ├─ Pedidos.tsx         # /admin
       │  ├─ Pedido.tsx          # /admin/pedidos/:codigo
       │  ├─ Modelos.tsx         # /admin/modelos
-      │  ├─ Precos.tsx          # /admin/precos
+      │  ├─ Detalhes.tsx        # /admin/detalhes (tamanhos e tipos de papel)
       │  ├─ IdentidadeVisual.tsx # /admin/identidade (logo)
       │  ├─ Campanha.tsx        # /admin/campanha (personagem, título e texto do topo)
       │  ├─ EditorImagemMarca.tsx # upload com prévia, publicar, restaurar anterior, usar padrão
@@ -333,7 +333,7 @@ Enquanto a senha inicial não é trocada, toda rota do painel (exceto `/eu` e as
 | CRUD | `/api/admin/modelos` | Fotos: `POST /:id/imagens` acrescenta uma (WebP comprimido no navegador; até 3, a 1ª é a capa) e `PUT /:id/imagens` reordena/remove. No catálogo giram em carrossel. |
 | POST | `/api/admin/modelos/:id/duplicar` | Nova versão do produto: copia dados, foto e preços específicos; nasce oculta. |
 | CRUD | `/api/admin/tamanhos`, `/api/admin/papeis` | |
-| PUT | `/api/admin/precos` | Salva a tabela de preços inteira de uma vez (`batch`). |
+| PUT | `/api/admin/modelos/:id/precos` | Salva os preços do modelo: um valor por tamanho × papéis marcados (`batch`). |
 | GET/PUT | `/api/admin/config` | |
 | GET | `/api/admin/eu` | Usuário da sessão e se ainda precisa trocar a senha inicial. |
 | GET | `/api/admin/marca` | Logo e personagem: URL atual e anterior de cada uma. |
@@ -421,7 +421,7 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 - **Pedidos `/admin`:** abas por status (Novos, Confirmados, Em produção, Entregues), cartões com código, nome, data e subtotal.
 - **Pedido `/admin/pedidos/:codigo`:** dados da cliente (telefone com botão para abrir o WhatsApp dela), itens, fotos em grade com **Baixar original** em cada uma e **Baixar todas** (.zip gerado no navegador com fflate), seletor de status. Ao marcar Entregue, mostrar: *"As fotos e os dados serão apagados em 24 h."*
 - **Modelos `/admin/modelos`:** lista ordenável; formulário com foto (comprimida para WebP ~1600 px no navegador antes de enviar), nome, descrição, categoria, disponível, ativo.
-- **Preços `/admin/precos`:** tabela editável tamanho × papel; opção de preço específico por modelo; cadastro de tamanhos e papéis.
+- **Detalhes `/admin/detalhes`:** cadastro de tamanhos (nome + cm) e tipos de papel. O preço fica no próprio modelo (Produtos > Novo/Editar modelo): tamanhos marcados com valor + papéis marcados; o valor do tamanho vale para todos os papéis do modelo (migração 0005).
 - **Identidade visual `/admin/identidade`:** troca da logo com prévia do topo antes de publicar, "Restaurar anterior" e "Usar padrão".
 - **Campanha `/admin/campanha`:** personagem, título e texto da faixa do topo do catálogo, com prévia ao vivo antes de publicar (Natal, Carnaval, Dia das Mães...).
 - **Config `/admin/config`:** número do WhatsApp (mesmo `CampoCelular` da loja; o `55` é adicionado automaticamente ao gravar), aviso de qualidade, nome da loja.

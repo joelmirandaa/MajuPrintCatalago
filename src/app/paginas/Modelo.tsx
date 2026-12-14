@@ -97,6 +97,10 @@ export default function Modelo() {
     modelo.categoriaId === null ? [] : dados.modelos.filter((m) => m.categoriaId === modelo.categoriaId);
   const nomeCategoria = dados.categorias.find((c) => c.id === modelo.categoriaId)?.nome;
   const tamanho = dados.tamanhos.find((t) => t.id === opcoes.tamanhoId);
+  // Só aparecem os tamanhos e acabamentos cadastrados neste modelo (Produtos, no painel).
+  const precosDoModelo = dados.precos.filter((p) => p.modeloId === modelo.id);
+  const tamanhosDoModelo = dados.tamanhos.filter((t) => precosDoModelo.some((p) => p.tamanhoId === t.id));
+  const papeisDoModelo = dados.papeis.filter((papel) => precosDoModelo.some((p) => p.papelId === papel.id));
   const preco =
     opcoes.tamanhoId !== null && opcoes.papelId !== null
       ? calcularLinha(dados.precos, {
@@ -150,8 +154,8 @@ export default function Modelo() {
 
           {modelo.disponivel && (
             <SeletorOpcoes
-              tamanhos={dados.tamanhos}
-              papeis={dados.papeis}
+              tamanhos={tamanhosDoModelo}
+              papeis={papeisDoModelo}
               tamanhoId={opcoes.tamanhoId}
               papelId={opcoes.papelId}
               quantidade={opcoes.quantidade}

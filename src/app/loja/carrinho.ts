@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { calcularLinha, calcularTotal, type LinhaCalculo } from '../../compartilhado/calculo';
 import type { EntradaItemPedido } from '../../compartilhado/esquemas';
-import { nomeTamanhoPersonalizado, type OpcaoModelo } from '../../compartilhado/personalizado';
+import { nomeTamanhoPersonalizado, rotuloTamanho, type OpcaoModelo } from '../../compartilhado/personalizado';
 import type { CatalogoResposta, Preco, Tamanho } from '../../compartilhado/tipos';
 
 /** Fotos não vinculadas a pedido são apagadas pelo servidor após 24 h; avisamos antes disso. */
@@ -151,5 +151,6 @@ export function paraItemPedido(item: ItemCarrinho): EntradaItemPedido {
 /** Nome do tamanho para exibir no carrinho e no resumo (predefinido ou personalizado em cm). */
 export function nomeTamanhoItem(item: ItemCarrinho, tamanhos: readonly Tamanho[] | undefined): string {
   if (item.medidas) return nomeTamanhoPersonalizado(item.medidas.larguraCm, item.medidas.alturaCm);
-  return tamanhos?.find((t) => t.id === item.tamanhoId)?.nome ?? '—';
+  const tamanho = tamanhos?.find((t) => t.id === item.tamanhoId);
+  return tamanho ? rotuloTamanho(tamanho) : '—';
 }

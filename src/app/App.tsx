@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Carregando } from './componentes/Estados';
 import { LayoutLoja } from './componentes/LayoutLoja';
 import Catalogo from './paginas/Catalogo';
@@ -16,7 +16,7 @@ const TrocarSenha = lazy(() => import('./admin/TrocarSenha'));
 const Pedidos = lazy(() => import('./admin/Pedidos'));
 const Pedido = lazy(() => import('./admin/Pedido'));
 const Modelos = lazy(() => import('./admin/Modelos'));
-const Precos = lazy(() => import('./admin/Precos'));
+const Detalhes = lazy(() => import('./admin/Detalhes'));
 const IdentidadeVisual = lazy(() => import('./admin/IdentidadeVisual'));
 const Campanha = lazy(() => import('./admin/Campanha'));
 const Config = lazy(() => import('./admin/Config'));
@@ -39,7 +39,8 @@ export default function App() {
           <Route index element={<Pedidos />} />
           <Route path="pedidos/:codigo" element={<Pedido />} />
           <Route path="modelos" element={<Modelos />} />
-          <Route path="precos" element={<Precos />} />
+          <Route path="detalhes" element={<Detalhes />} />
+          <Route path="precos" element={<Navigate to="/admin/detalhes" replace />} />
           <Route path="identidade" element={<IdentidadeVisual />} />
           <Route path="campanha" element={<Campanha />} />
           <Route path="config" element={<Config />} />

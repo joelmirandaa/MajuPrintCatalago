@@ -8,7 +8,7 @@ import { sairDoPainel } from './sairDoPainel';
 const LINKS = [
   { para: '/admin', rotulo: 'Pedidos', icone: Package, fim: true },
   { para: '/admin/modelos', rotulo: 'Produtos', icone: SquaresFour, fim: false },
-  { para: '/admin/precos', rotulo: 'Preços', icone: Tag, fim: false },
+  { para: '/admin/detalhes', rotulo: 'Detalhes', icone: Tag, fim: false },
   { para: '/admin/identidade', rotulo: 'Identidade visual', icone: Palette, fim: false },
   { para: '/admin/campanha', rotulo: 'Campanha', icone: Confetti, fim: false },
   { para: '/admin/config', rotulo: 'Configurações', icone: Gear, fim: false },

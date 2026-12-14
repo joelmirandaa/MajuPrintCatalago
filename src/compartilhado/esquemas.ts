@@ -159,18 +159,21 @@ export const esquemaPapel = z.object({
   ativo: z.boolean().default(true),
 });
 
-export const esquemaPrecos = z.object({
-  precos: z
-    .array(
-      z.object({
-        modeloId: id.nullable(),
-        tamanhoId: id,
-        papelId: id,
-        valorCentavos: z.number().int().min(0).max(100_000_00),
-      }),
-    )
-    .max(1000),
-});
+/** Preços de um modelo: um valor por tamanho, válido para todos os papéis (acabamentos) marcados. */
+export const esquemaPrecosModelo = z
+  .object({
+    tamanhos: z
+      .array(z.object({ tamanhoId: id, valorCentavos: z.number().int().min(0).max(100_000_00) }))
+      .min(1, 'Marque pelo menos um tamanho com valor')
+      .max(100),
+    papelIds: z.array(id).min(1, 'Marque pelo menos um tipo de papel').max(100),
+  })
+  .superRefine((d, ctx) => {
+    if (new Set(d.tamanhos.map((t) => t.tamanhoId)).size !== d.tamanhos.length) {
+      ctx.addIssue({ code: 'custom', message: 'Tamanho repetido' });
+    }
+    if (new Set(d.papelIds).size !== d.papelIds.length) ctx.addIssue({ code: 'custom', message: 'Papel repetido' });
+  });
 
 export const esquemaConfig = z.object({
   nome_loja: textoObrigatorio(80, 'Informe o nome da loja'),
@@ -204,3 +207,5 @@ export const esquemaTrocaSenha = z.object({
 
 export type EntradaLogin = z.infer<typeof esquemaLogin>;
 export type EntradaTrocaSenha = z.infer<typeof esquemaTrocaSenha>;
+
+export type PrecosModelo = z.infer<typeof esquemaPrecosModelo>;

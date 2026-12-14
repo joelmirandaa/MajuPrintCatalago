@@ -1,7 +1,7 @@
 // Criação do pedido: valida fotos da sessão, recalcula preços no servidor e grava tudo no D1.
 import { eq, inArray, isNull, or } from 'drizzle-orm';
 import { uploadsDoItem, type EntradaPedido } from '../../compartilhado/esquemas';
-import { NOME_ITEM_PERSONALIZADO, nomeTamanhoPersonalizado } from '../../compartilhado/personalizado';
+import { NOME_ITEM_PERSONALIZADO, nomeTamanhoPersonalizado, rotuloTamanho } from '../../compartilhado/personalizado';
 import type { Env } from '../env';
 import { criarDb, schema } from '../db/client';
 import { gerarCodigoPedido } from '../utils/ids';
@@ -87,7 +87,7 @@ export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPe
         tipo: 'catalogo',
         modeloId: modelo.id,
         modeloNome: modelo.nome,
-        tamanhoNome: tamanho.nome,
+        tamanhoNome: rotuloTamanho(tamanho),
         papelNome: papel.nome,
         quantidade: item.quantidade,
         precoUnitCentavos: r.precoUnitCentavos,
@@ -98,7 +98,7 @@ export async function criarPedido(env: Env, sessaoId: string, entrada: EntradaPe
     }
     // Personalizado: a opção de modelo vai no nome do item; o tamanho pode ser predefinido ou em cm.
     const tamanhoNome = tamanho
-      ? tamanho.nome
+      ? rotuloTamanho(tamanho)
       : nomeTamanhoPersonalizado(item.larguraCm ?? 0, item.alturaCm ?? 0);
     return {
       tipo: 'personalizado',
