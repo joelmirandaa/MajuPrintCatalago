@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, CopySimple, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
+import { ArrowDown, ArrowLeft, ArrowUp, CopySimple, Crop, PencilSimple, Plus, Trash, X } from '@phosphor-icons/react';
 import { MAX_IMAGENS_MODELO, type Categoria, type Modelo } from '../../compartilhado/tipos';
 import { admin, chavesImagensModelo, urlImagemModelo } from '../api';
 import { Alerta } from '../componentes/Alerta';
@@ -9,6 +9,7 @@ import { ImagemModelo } from '../componentes/CardModelo';
 import { Carregando, EstadoErro, EstadoVazio } from '../componentes/Estados';
 import { Modal } from '../componentes/Modal';
 import { comprimirParaWebp } from '../util/imagem';
+import { RecorteFoto } from './RecorteFoto';
 import { useCarregar } from '../util/useCarregar';
 
 function Interruptor({ rotulo, valor, aoMudar }: { rotulo: string; valor: boolean; aoMudar: (v: boolean) => void }) {
@@ -106,8 +107,14 @@ function Categorias({ categorias, aoMudar }: { categorias: Categoria[]; aoMudar:
 
 // ---------- Formulário de modelo ----------
 
-/** Foto no formulário: já publicada (chave no R2) ou nova, ainda só no navegador. */
-type FotoForm = { id: string; url: string } & ({ chave: string; blob?: undefined } | { chave?: undefined; blob: Blob });
+/**
+ * Foto no formulário: já publicada (chave no R2) ou nova, ainda só no navegador.
+ * `original` guarda a imagem antes do recorte, para recortar de novo sem perder qualidade.
+ */
+type FotoForm = { id: string; url: string; original?: Blob } & (
+  | { chave: string; blob?: undefined }
+  | { chave?: undefined; blob: Blob }
+);
 
 function fotosIniciais(modelo: Modelo | null): FotoForm[] {
   return modelo ? chavesImagensModelo(modelo).map((chave) => ({ id: chave, chave, url: urlImagemModelo(chave)! })) : [];
@@ -143,6 +150,8 @@ function FormModelo({
   });
   const [fotos, setFotos] = useState<FotoForm[]>(() => fotosIniciais(modelo));
   const [comprimindo, setComprimindo] = useState(false);
+  const [recortando, setRecortando] = useState<{ id: string; numero: number; fonte: Blob } | null>(null);
+  const [abrindoRecorte, setAbrindoRecorte] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -169,7 +178,7 @@ function FormModelo({
       const novas: FotoForm[] = [];
       for (const arquivo of arquivos.slice(0, vagas)) {
         const blob = await comprimirParaWebp(arquivo);
-        novas.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
+        novas.push({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob), original: arquivo });
       }
       setFotos((atuais) => [...atuais, ...novas].slice(0, MAX_IMAGENS_MODELO));
     } catch (e) {
@@ -185,6 +194,37 @@ function FormModelo({
       if (foto?.blob) URL.revokeObjectURL(foto.url);
       return atuais.filter((f) => f.id !== id);
     });
+  }
+
+  /** Abre o recorte a partir da imagem original (ou da publicada, baixada do site). */
+  async function abrirRecorte(f: FotoForm, numero: number) {
+    setErro(null);
+    setAbrindoRecorte(f.id);
+    try {
+      let fonte = f.original ?? f.blob;
+      if (!fonte) {
+        const resposta = await fetch(f.url);
+        if (!resposta.ok) throw new Error('foto indisponível');
+        fonte = await resposta.blob();
+      }
+      setRecortando({ id: f.id, numero, fonte });
+    } catch {
+      setErro('Não foi possível abrir a foto para recortar. Tente de novo.');
+    } finally {
+      setAbrindoRecorte(null);
+    }
+  }
+
+  /** A foto recortada substitui a anterior na mesma posição (a antiga é apagada ao salvar). */
+  function aplicarRecorte(id: string, fonte: Blob, recortada: Blob) {
+    setFotos((atuais) =>
+      atuais.map((f) => {
+        if (f.id !== id) return f;
+        if (f.blob) URL.revokeObjectURL(f.url);
+        return { id: crypto.randomUUID(), blob: recortada, url: URL.createObjectURL(recortada), original: fonte };
+      }),
+    );
+    setRecortando(null);
   }
 
   function moverParaEsquerda(i: number) {
@@ -242,6 +282,17 @@ function FormModelo({
     }
   }
 
+  if (recortando) {
+    return (
+      <RecorteFoto
+        fonte={recortando.fonte}
+        numero={recortando.numero}
+        aoCancelar={() => setRecortando(null)}
+        aoConfirmar={(recortada) => aplicarRecorte(recortando.id, recortando.fonte, recortada)}
+      />
+    );
+  }
+
   return (
     <form onSubmit={salvar} className="space-y-4 p-4">
       <div>
@@ -262,6 +313,16 @@ function FormModelo({
                 className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-erro shadow"
               >
                 <X size={16} weight="bold" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Recortar foto ${i + 1}`}
+                title="Recortar"
+                disabled={abrindoRecorte !== null}
+                onClick={() => void abrirRecorte(f, i + 1)}
+                className="absolute bottom-6 right-1 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-secundaria shadow disabled:opacity-50"
+              >
+                <Crop size={16} weight="bold" />
               </button>
               {i > 0 && (
                 <button
@@ -304,7 +365,8 @@ function FormModelo({
           )}
         </ul>
         <p className="mt-1 text-sm text-texto-suave">
-          A primeira é a capa. Com mais de uma, as fotos giram em carrossel no catálogo. Convertidas para WebP (máx. 1600 px)
+          A primeira é a capa. Toque no ícone de recorte para escolher a parte que aparece. Com mais de uma, as fotos
+          giram em carrossel no catálogo. Convertidas para WebP (máx. 1600 px)
           no seu navegador antes de enviar.
         </p>
       </div>

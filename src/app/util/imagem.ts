@@ -75,3 +75,33 @@ export function formatarBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
+
+/** Quadrado a recortar, em pixels da imagem original. */
+export interface RecorteQuadrado {
+  x: number;
+  y: number;
+  lado: number;
+}
+
+/** Recorta um quadrado da imagem e gera WebP com no máximo `ladoMaximo` px (fotos dos modelos). */
+export async function recortarParaWebp(
+  fonte: Blob,
+  recorte: RecorteQuadrado,
+  ladoMaximo = 1600,
+  qualidade = 0.82,
+): Promise<Blob> {
+  const img = await carregarImagem(fonte);
+  const lado = Math.max(1, Math.min(ladoMaximo, Math.round(recorte.lado)));
+  const canvas = document.createElement('canvas');
+  canvas.width = lado;
+  canvas.height = lado;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Não foi possível recortar a imagem');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, recorte.x, recorte.y, recorte.lado, recorte.lado, 0, 0, lado, lado);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', qualidade));
+  if (!blob || blob.type !== 'image/webp') {
+    throw new Error('Este navegador não gera WebP. Use o Chrome ou o Edge para enviar imagens de modelos.');
+  }
+  return blob;
+}
