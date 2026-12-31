@@ -1,5 +1,5 @@
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom';
-import { Confetti, Gear, Key, Package, Palette, SignOut, SquaresFour, Tag } from '@phosphor-icons/react';
+import { Confetti, Gear, Key, Package, Palette, SignOut, SquaresFour, Tag, Wallet } from '@phosphor-icons/react';
 import { admin, ErroApi } from '../api';
 import { Carregando, EstadoErro } from '../componentes/Estados';
 import { useCarregar } from '../util/useCarregar';
@@ -9,6 +9,7 @@ const LINKS = [
   { para: '/admin', rotulo: 'Pedidos', icone: Package, fim: true },
   { para: '/admin/modelos', rotulo: 'Produtos', icone: SquaresFour, fim: false },
   { para: '/admin/detalhes', rotulo: 'Detalhes', icone: Tag, fim: false },
+  { para: '/admin/financeiro', rotulo: 'Financeiro', icone: Wallet, fim: false },
   { para: '/admin/identidade', rotulo: 'Identidade visual', icone: Palette, fim: false },
   { para: '/admin/campanha', rotulo: 'Campanha', icone: Confetti, fim: false },
   { para: '/admin/config', rotulo: 'Configurações', icone: Gear, fim: false },

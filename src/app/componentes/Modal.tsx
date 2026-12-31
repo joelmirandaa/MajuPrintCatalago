@@ -21,7 +21,8 @@ export function Modal({ aberto, aoFechar, titulo, children, formato = 'central' 
     const anterior = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    painel.current?.querySelector<HTMLElement>(FOCAVEIS)?.focus();
+    // Campo marcado com data-foco-inicial recebe o foco; senão, o primeiro elemento focável.
+    (painel.current?.querySelector<HTMLElement>('[data-foco-inicial]') ?? painel.current?.querySelector<HTMLElement>(FOCAVEIS))?.focus();
     const teclado = (e: KeyboardEvent) => {
       if (e.key === 'Escape') aoFechar();
       if (e.key !== 'Tab' || !painel.current) return;
