@@ -282,6 +282,46 @@ const imgApagada = await api(`/img/${img.corpo.imagemKey}`);
 const capaApagada = await api(`/img/${extra2}`);
 verificar(imgApagada.status === 404 && capaApagada.status === 404, 'fotos do modelo apagado removidas do R2');
 
+console.log('Admin — financeiro');
+const semLoginFin = await fetch(`${BASE}/api/admin/financeiro`, { headers: { Origin: ORIGEM } });
+verificar(semLoginFin.status === 401, 'financeiro sem login é recusado (401)');
+const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const lancar = (corpo) => enviarJson('POST', '/api/admin/financeiro/lancamentos', { data: hoje, ...corpo });
+const receb = await lancar({ tipo: 'entrada', valorCentavos: 5000, destino: 'banco', descricao: `Pedido #${codigo}`, pedidoCodigo: codigo });
+verificar(receb.status === 201 && receb.corpo.pedidoCodigo === codigo, 'registra o recebimento do pedido', receb.corpo);
+const recebDuplo = await lancar({ tipo: 'entrada', valorCentavos: 5000, destino: 'banco', descricao: 'x', pedidoCodigo: codigo });
+verificar(recebDuplo.status === 409, 'recusa segundo recebimento do mesmo pedido');
+const pedidoInexistente = await lancar({ tipo: 'entrada', valorCentavos: 100, destino: 'banco', descricao: 'x', pedidoCodigo: 'NAO-EXISTE' });
+verificar(pedidoInexistente.status === 404, 'recusa recebimento de pedido que não existe');
+const comReceb = await api(`/api/admin/pedidos/${codigo}`);
+verificar(comReceb.corpo.recebimento?.id === receb.corpo.id, 'o pedido mostra o recebimento registrado');
+const despesa = await lancar({ tipo: 'despesa', valorCentavos: 1000, origem: 'banco', descricao: 'Papel' });
+const guardar = await lancar({ tipo: 'transferencia', valorCentavos: 2000, origem: 'banco', destino: 'caixinha' });
+const reservar = await lancar({ tipo: 'transferencia', valorCentavos: 1500, origem: 'banco', destino: 'pagamentos' });
+const pagar = await lancar({ tipo: 'pagamento', valorCentavos: 1200, origem: 'pagamentos', descricao: 'Ana' });
+verificar(
+  [despesa, guardar, reservar, pagar].every((r) => r.status === 201) && guardar.corpo.descricao === 'Transferência',
+  'registra despesa, transferências e pagamento',
+);
+verificar((await lancar({ tipo: 'transferencia', valorCentavos: 10, origem: 'banco', destino: 'banco' })).status === 400, 'recusa transferência para a mesma conta');
+verificar((await lancar({ tipo: 'despesa', valorCentavos: 10, origem: 'banco', descricao: 'x', data: '2026-02-30' })).status === 400, 'recusa data inválida');
+const fin = await api(`/api/admin/financeiro?mes=${hoje.slice(0, 7)}`);
+const meus = [receb, despesa, guardar, reservar, pagar].map((r) => r.corpo.id);
+const saldo = (conta) =>
+  fin.corpo.grupos.reduce((s, g) => s + (g.destino === conta ? g.totalCentavos : 0) - (g.origem === conta ? g.totalCentavos : 0), 0);
+verificar(
+  fin.status === 200 && meus.every((id) => fin.corpo.lancamentos.some((l) => l.id === id)),
+  'lista os lançamentos do mês',
+);
+verificar(
+  saldo('caixinha') >= 2000 && saldo('pagamentos') >= 300,
+  'grupos somam caixinha e pagamentos',
+  { caixinha: saldo('caixinha'), pagamentos: saldo('pagamentos') },
+);
+for (const id of meus) await api(`/api/admin/financeiro/lancamentos/${id}`, { method: 'DELETE' });
+verificar((await api(`/api/admin/pedidos/${codigo}`)).corpo.recebimento === null, 'apagar o lançamento desfaz o recebimento do pedido');
+verificar((await api(`/api/admin/financeiro/lancamentos/${receb.corpo.id}`, { method: 'DELETE' })).status === 404, 'lançamento apagado não existe mais');
+
 console.log(falhas === 0 ? '\nTudo certo!' : `\n${falhas} verificação(ões) falharam`);
 console.log(`Pedido de teste: ${codigo}`);
 process.exit(falhas === 0 ? 0 : 1);
