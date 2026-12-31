@@ -134,6 +134,28 @@ export const config = sqliteTable('config', {
   valor: text('valor').notNull(),
 });
 
+// ---------- Financeiro (migrations/0006_financeiro.sql) ----------
+
+const CONTAS_DB = ['dinheiro', 'banco', 'caixinha', 'pagamentos'] as const;
+
+export const lancamentos = sqliteTable(
+  'lancamentos',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    tipo: text('tipo', { enum: ['entrada', 'despesa', 'pagamento', 'transferencia'] }).notNull(),
+    valorCentavos: integer('valor_centavos').notNull(),
+    origem: text('origem', { enum: CONTAS_DB }),
+    destino: text('destino', { enum: CONTAS_DB }),
+    descricao: text('descricao').notNull(),
+    /** Cópia do código do pedido (o pedido some depois de entregue; o lançamento fica). */
+    pedidoCodigo: text('pedido_codigo'),
+    /** 'AAAA-MM-DD'. */
+    data: text('data').notNull(),
+    criadoEm: integer('criado_em').notNull(),
+  },
+  (t) => [index('idx_lancamentos_data').on(t.data)],
+);
+
 // ---------- Login do painel (migrations/0003_login_admin.sql) ----------
 
 export const adminUsuarios = sqliteTable('admin_usuarios', {
