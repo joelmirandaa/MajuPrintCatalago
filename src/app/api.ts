@@ -1,5 +1,6 @@
 // Funções de acesso à API. Toda falha vira um ErroApi com mensagem amigável.
-import type { EntradaLogin, EntradaPedido, EntradaTrocaSenha, PrecosModelo } from '../compartilhado/esquemas';
+import type { EntradaLancamento, EntradaLogin, EntradaPedido, EntradaTrocaSenha, PrecosModelo } from '../compartilhado/esquemas';
+import type { FinanceiroResposta, Lancamento } from '../compartilhado/financeiro';
 import type {
   AdminSessao,
   CatalogoAdminResposta,
@@ -171,6 +172,10 @@ export const admin = {
       method: 'PATCH',
       body: json({ status }),
     }),
+  financeiro: (mes: string) => requisitar<FinanceiroResposta>(`/api/admin/financeiro?mes=${encodeURIComponent(mes)}`),
+  lancar: (dados: EntradaLancamento) =>
+    requisitar<Lancamento>('/api/admin/financeiro/lancamentos', { method: 'POST', body: json(dados) }),
+  apagarLancamento: (id: number) => requisitar(`/api/admin/financeiro/lancamentos/${id}`, { method: 'DELETE' }),
   urlFoto: (id: number, inline = false) => `/api/admin/fotos/${id}${inline ? '?inline=1' : ''}`,
 
   catalogo: () => requisitar<CatalogoAdminResposta>('/api/admin/catalogo'),

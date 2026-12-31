@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, DownloadSimple, FileZip, ImageSquare, WhatsappLogo } from '@phosphor-icons/react';
+import { ArrowLeft, CheckCircle, DownloadSimple, FileZip, ImageSquare, WhatsappLogo } from '@phosphor-icons/react';
 import { zip } from 'fflate';
-import { formatarCentavos } from '../../compartilhado/dinheiro';
+import { formatarCentavos, textoParaCentavos } from '../../compartilhado/dinheiro';
+import { CONTAS_CAIXA, diaMes, hojeNaLoja, ROTULOS_CONTA } from '../../compartilhado/financeiro';
 import { ROTULOS_PAGAMENTO, type FotoPedido, type PedidoCompleto, type StatusPedido } from '../../compartilhado/tipos';
 import { admin } from '../api';
 import { Alerta } from '../componentes/Alerta';
 import { Botao } from '../componentes/Botao';
+import { Campo } from '../componentes/Campo';
 import { Carregando, EstadoErro } from '../componentes/Estados';
 import { formatarBytes } from '../util/imagem';
 import { formatarTelefone } from '../../compartilhado/telefone';
@@ -65,6 +67,114 @@ function CartaoFoto({ foto, codigo, indice }: { foto: FotoPedido; codigo: string
         </a>
       </figcaption>
     </figure>
+  );
+}
+
+/** Valor que o cliente pagou, lançado como entrada no financeiro (só o código do pedido vai junto). */
+function Recebimento({ pedido, aoMudar }: { pedido: PedidoCompleto; aoMudar: () => Promise<void> }) {
+  const [valor, setValor] = useState(pedido.subtotalCentavos > 0 ? (pedido.subtotalCentavos / 100).toFixed(2).replace('.', ',') : '');
+  const [conta, setConta] = useState<(typeof CONTAS_CAIXA)[number]>('banco');
+  const [data, setData] = useState(hojeNaLoja());
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const r = pedido.recebimento;
+
+  async function executar(acao: () => Promise<unknown>) {
+    setErro(null);
+    setSalvando(true);
+    try {
+      await acao();
+      await aoMudar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  function registrar(e: FormEvent) {
+    e.preventDefault();
+    const centavos = textoParaCentavos(valor);
+    if (!centavos) return setErro('Informe o valor recebido');
+    void executar(() =>
+      admin.lancar({
+        tipo: 'entrada',
+        valorCentavos: centavos,
+        destino: conta,
+        descricao: `Pedido #${pedido.codigo}`,
+        pedidoCodigo: pedido.codigo,
+        data,
+      }),
+    );
+  }
+
+  return (
+    <section className="cartao space-y-3 p-4" aria-labelledby="t-recebimento">
+      <h2 id="t-recebimento" className="text-xl md:text-2xl">
+        Recebimento
+      </h2>
+      {r ? (
+        <>
+          <p className="flex items-start gap-2">
+            <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-sucesso" aria-hidden />
+            <span>
+              <strong className="text-lg text-secundaria">{formatarCentavos(r.valorCentavos)}</strong> recebido em {diaMes(r.data)}.
+              <br />
+              <span className="text-sm text-texto-suave">Entrou em {ROTULOS_CONTA[r.destino ?? 'banco']}.</span>
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/admin/financeiro?mes=${r.data.slice(0, 7)}`} className="inline-flex h-11 items-center font-bold text-primaria-escura underline">
+              Ver no financeiro
+            </Link>
+            <Botao
+              variante="fantasma"
+              tamanho="pequeno"
+              carregando={salvando}
+              textoCarregando="Desfazendo..."
+              onClick={() => window.confirm('Desfazer o recebimento? O valor sai do financeiro.') && void executar(() => admin.apagarLancamento(r.id))}
+            >
+              Desfazer
+            </Botao>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={registrar} className="space-y-3" noValidate>
+          <div>
+            <label htmlFor="valor-recebido" className="mb-1 block font-bold text-secundaria">
+              Valor recebido
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave">R$</span>
+              <input id="valor-recebido" inputMode="decimal" className="campo pl-10" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+            </div>
+            {pedido.temPersonalizado && <p className="mt-1 text-sm text-texto-suave">Some o valor combinado dos itens a orçar.</p>}
+          </div>
+          <fieldset>
+            <legend className="mb-1 font-bold text-secundaria">Entrou em</legend>
+            <div role="radiogroup" className="grid grid-cols-2 gap-2">
+              {CONTAS_CAIXA.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="radio"
+                  aria-checked={conta === c}
+                  onClick={() => setConta(c)}
+                  className={`rounded-md border-2 px-2 py-2 text-sm font-bold text-secundaria ${conta === c ? 'border-primaria bg-primaria/10' : 'border-borda bg-white'}`}
+                >
+                  {ROTULOS_CONTA[c]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} />
+          <Botao type="submit" larguraTotal carregando={salvando} textoCarregando="Registrando...">
+            Registrar recebimento
+          </Botao>
+        </form>
+      )}
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
+    </section>
   );
 }
 
@@ -144,7 +254,7 @@ export default function Pedido() {
                 <strong>Observação:</strong> {pedido.observacao}
               </p>
             )}
-            <p className="text-sm text-texto-suave">Recebido em {formatarData(pedido.criadoEm)}</p>
+            <p className="text-sm text-texto-suave">Pedido feito em {formatarData(pedido.criadoEm)}</p>
             <a
               href={linkWhatsappCliente(pedido.telefone)}
               target="_blank"
@@ -202,8 +312,8 @@ export default function Pedido() {
           </section>
         </div>
 
-        <aside className="space-y-3">
-          <section className="cartao space-y-3 p-4 lg:sticky lg:top-16" aria-labelledby="t-status">
+        <aside className="space-y-3 lg:sticky lg:top-16 lg:self-start">
+          <section className="cartao space-y-3 p-4" aria-labelledby="t-status">
             <h2 id="t-status" className="text-xl md:text-2xl">
               Status
             </h2>
@@ -230,6 +340,7 @@ export default function Pedido() {
             )}
             {erroAcao && <Alerta tipo="erro">{erroAcao}</Alerta>}
           </section>
+          <Recebimento key={pedido.recebimento?.id ?? 'novo'} pedido={pedido} aoMudar={recarregar} />
         </aside>
       </div>
     </div>
