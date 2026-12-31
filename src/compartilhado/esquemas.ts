@@ -1,5 +1,6 @@
 // Esquemas Zod de toda entrada da API (estrutura.md, seção 11: limites).
 import { z } from 'zod';
+import { CONTAS, CONTAS_CAIXA, dataValida } from './financeiro';
 import { LIMITE_CM, mensagemLimite, OPCOES_MODELO } from './personalizado';
 import { SENHA_MAXIMO } from './senha';
 import { digitosCelular, validarCelular } from './telefone';
@@ -209,3 +210,53 @@ export type EntradaLogin = z.infer<typeof esquemaLogin>;
 export type EntradaTrocaSenha = z.infer<typeof esquemaTrocaSenha>;
 
 export type PrecosModelo = z.infer<typeof esquemaPrecosModelo>;
+
+// ---------- Financeiro ----------
+
+const conta = z.enum(CONTAS, { message: 'Escolha a conta' });
+const valorLancamento = z
+  .number({ message: 'Informe o valor' })
+  .int()
+  .positive('Informe um valor maior que zero')
+  .max(100_000_000, 'Valor alto demais');
+const dataLancamento = z.string().refine(dataValida, 'Data inválida');
+
+/** Um movimento de dinheiro. Recebimento de pedido é uma entrada com o código do pedido. */
+export const esquemaLancamento = z
+  .discriminatedUnion('tipo', [
+    z.object({
+      tipo: z.literal('entrada'),
+      valorCentavos: valorLancamento,
+      destino: z.enum(CONTAS_CAIXA, { message: 'Escolha onde o dinheiro entrou' }),
+      descricao: textoObrigatorio(120, 'Informe de onde veio o dinheiro'),
+      pedidoCodigo: z.string().trim().min(1).max(20).nullable().default(null),
+      data: dataLancamento,
+    }),
+    z.object({
+      tipo: z.literal('despesa'),
+      valorCentavos: valorLancamento,
+      origem: conta,
+      descricao: textoObrigatorio(120, 'Informe o nome da despesa'),
+      data: dataLancamento,
+    }),
+    z.object({
+      tipo: z.literal('pagamento'),
+      valorCentavos: valorLancamento,
+      origem: conta,
+      descricao: textoObrigatorio(120, 'Informe quem recebeu o pagamento'),
+      data: dataLancamento,
+    }),
+    z.object({
+      tipo: z.literal('transferencia'),
+      valorCentavos: valorLancamento,
+      origem: conta,
+      destino: conta,
+      descricao: texto(120).default(''),
+      data: dataLancamento,
+    }),
+  ])
+  .refine((l) => l.tipo !== 'transferencia' || l.origem !== l.destino, {
+    message: 'Escolha contas diferentes para mover o dinheiro',
+    path: ['destino'],
+  });
+export type EntradaLancamento = z.input<typeof esquemaLancamento>;
