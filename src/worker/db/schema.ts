@@ -136,7 +136,8 @@ export const config = sqliteTable('config', {
 
 // ---------- Financeiro (migrations/0006_financeiro.sql) ----------
 
-const CONTAS_DB = ['dinheiro', 'banco', 'caixinha', 'pagamentos'] as const;
+// O banco ainda aceita 'pagamentos' (conta de reserva da primeira versão), mas ela não é mais usada.
+const CONTAS_DB = ['dinheiro', 'banco', 'caixinha'] as const;
 
 export const lancamentos = sqliteTable(
   'lancamentos',

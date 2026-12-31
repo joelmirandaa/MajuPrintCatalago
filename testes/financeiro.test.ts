@@ -17,9 +17,8 @@ const grupos: GrupoFinanceiro[] = [
   { mes: '2026-11', tipo: 'entrada', origem: null, destino: 'dinheiro', totalCentavos: 4000 },
   { mes: '2026-11', tipo: 'despesa', origem: 'banco', destino: null, totalCentavos: 1000 },
   { mes: '2026-11', tipo: 'transferencia', origem: 'banco', destino: 'caixinha', totalCentavos: 2000 },
-  // Dezembro: separa 30 para pagamentos e paga 25; tira 5 da caixinha de volta ao caixa.
-  { mes: '2026-12', tipo: 'transferencia', origem: 'dinheiro', destino: 'pagamentos', totalCentavos: 3000 },
-  { mes: '2026-12', tipo: 'pagamento', origem: 'pagamentos', destino: null, totalCentavos: 2500 },
+  // Dezembro: paga 25 em dinheiro e tira 5 da caixinha de volta para o dinheiro.
+  { mes: '2026-12', tipo: 'pagamento', origem: 'dinheiro', destino: null, totalCentavos: 2500 },
   { mes: '2026-12', tipo: 'transferencia', origem: 'caixinha', destino: 'dinheiro', totalCentavos: 500 },
 ];
 
@@ -27,33 +26,48 @@ describe('resumirFinanceiro', () => {
   const r = resumirFinanceiro(grupos);
 
   it('calcula o saldo de cada conta', () => {
-    expect(r.saldos).toEqual({ banco: 3000, dinheiro: 1500, caixinha: 1500, pagamentos: 500 });
-    expect(r.caixa).toBe(4500);
+    expect(r.saldos).toEqual({ banco: 3000, dinheiro: 2000, caixinha: 1500 });
   });
 
-  it('transferência não muda o total; despesa e pagamento descontam', () => {
-    expect(r.total).toBe(10000 - 1000 - 2500);
+  it('caixa = recebido − saídas − o que foi para a caixinha', () => {
+    expect(r.caixa).toBe(10000 - 1000 - 2500 - 2000 + 500);
+    expect(r.totalPago).toBe(2500);
   });
 
-  it('resume cada mês e acumula o saldo', () => {
+  it('recebeu 40, guardou 20 e pagou 20: sobra 0 no caixa', () => {
+    const exemplo = resumirFinanceiro([
+      { mes: '2026-12', tipo: 'entrada', origem: null, destino: 'banco', totalCentavos: 4000 },
+      { mes: '2026-12', tipo: 'transferencia', origem: 'banco', destino: 'caixinha', totalCentavos: 2000 },
+      { mes: '2026-12', tipo: 'pagamento', origem: 'banco', destino: null, totalCentavos: 2000 },
+    ]);
+    expect(exemplo.caixa).toBe(0);
+    expect(exemplo.saldos.caixinha).toBe(2000);
+    expect(exemplo.totalPago).toBe(2000);
+  });
+
+  it('resume cada mês e acumula o caixa', () => {
     expect(r.meses).toEqual([
-      { mes: '2026-11', entradas: 10000, despesas: 1000, pagamentos: 0, resultado: 9000, guardado: 2000, saldoFinal: 9000 },
-      { mes: '2026-12', entradas: 0, despesas: 0, pagamentos: 2500, resultado: -2500, guardado: -500, saldoFinal: 6500 },
+      { mes: '2026-11', entradas: 10000, despesas: 1000, pagamentos: 0, resultado: 9000, guardado: 2000, caixaFinal: 7000 },
+      { mes: '2026-12', entradas: 0, despesas: 0, pagamentos: 2500, resultado: -2500, guardado: -500, caixaFinal: 5000 },
     ]);
   });
 
-  it('mês sem lançamento vem zerado com o saldo que vinha de antes', () => {
-    expect(dadosDoMes(r, '2027-02')).toMatchObject({ entradas: 0, resultado: 0, saldoFinal: 6500 });
-    expect(dadosDoMes(r, '2026-01').saldoFinal).toBe(0);
+  it('mês sem lançamento vem zerado com o caixa que vinha de antes', () => {
+    expect(dadosDoMes(r, '2027-02')).toMatchObject({ entradas: 0, resultado: 0, caixaFinal: 5000 });
+    expect(dadosDoMes(r, '2026-01').caixaFinal).toBe(0);
+  });
+
+  it('ignora a antiga conta de reserva de pagamentos', () => {
+    const antigo = resumirFinanceiro([
+      { mes: '2026-12', tipo: 'entrada', origem: null, destino: 'banco', totalCentavos: 1000 },
+      { mes: '2026-12', tipo: 'transferencia', origem: 'banco', destino: 'pagamentos' as never, totalCentavos: 300 },
+    ]);
+    expect(antigo.saldos).toEqual({ dinheiro: 0, banco: 700, caixinha: 0 });
+    expect(antigo.caixa).toBe(700);
   });
 
   it('sem lançamentos tudo fica zerado', () => {
-    expect(resumirFinanceiro([])).toEqual({
-      saldos: { dinheiro: 0, banco: 0, caixinha: 0, pagamentos: 0 },
-      caixa: 0,
-      total: 0,
-      meses: [],
-    });
+    expect(resumirFinanceiro([])).toEqual({ saldos: { dinheiro: 0, banco: 0, caixinha: 0 }, caixa: 0, totalPago: 0, meses: [] });
   });
 });
 
@@ -84,12 +98,15 @@ describe('esquemaLancamento', () => {
   it('aceita cada tipo', () => {
     expect(esquemaLancamento.safeParse({ ...base, tipo: 'entrada', destino: 'banco', descricao: 'Venda' }).success).toBe(true);
     expect(esquemaLancamento.safeParse({ ...base, tipo: 'despesa', origem: 'dinheiro', descricao: 'Papel' }).success).toBe(true);
-    expect(esquemaLancamento.safeParse({ ...base, tipo: 'pagamento', origem: 'pagamentos', descricao: 'Ana' }).success).toBe(true);
+    expect(esquemaLancamento.safeParse({ ...base, tipo: 'pagamento', origem: 'dinheiro', descricao: 'Ana' }).success).toBe(true);
     expect(esquemaLancamento.safeParse({ ...base, tipo: 'transferencia', origem: 'banco', destino: 'caixinha' }).success).toBe(true);
   });
   it('recusa transferência para a mesma conta', () => {
     const r = esquemaLancamento.safeParse({ ...base, tipo: 'transferencia', origem: 'banco', destino: 'banco' });
     expect(r.success).toBe(false);
+  });
+  it('recusa a antiga conta de pagamentos', () => {
+    expect(esquemaLancamento.safeParse({ ...base, tipo: 'transferencia', origem: 'banco', destino: 'pagamentos' }).success).toBe(false);
   });
   it('recusa entrada direto na caixinha, valor zero e despesa sem nome', () => {
     expect(esquemaLancamento.safeParse({ ...base, tipo: 'entrada', destino: 'caixinha', descricao: 'x' }).success).toBe(false);

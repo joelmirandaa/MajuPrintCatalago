@@ -57,32 +57,34 @@ function CartaoSaldo({ titulo, valor, children, icone }: { titulo: string; valor
   );
 }
 
-function Saldos({ resumo }: { resumo: ResumoFinanceiro }) {
+function Saldos({ resumo, pagoNoMes, mes }: { resumo: ResumoFinanceiro; pagoNoMes: number; mes: string }) {
   const { saldos } = resumo;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <section className="cartao flex flex-col gap-1 bg-secundaria p-4 text-fundo-secao sm:col-span-2 lg:col-span-1">
-        <h2 className="font-corpo text-base font-bold text-fundo-secao opacity-80">Total</h2>
-        <p className={`font-titulo text-3xl font-semibold md:text-4xl ${resumo.total < 0 ? 'text-destaque' : ''}`}>
-          {formatarCentavos(resumo.total)}
+        <h2 className="flex items-center gap-2 font-corpo text-base font-bold text-fundo-secao opacity-80">
+          <Receipt size={20} weight="bold" aria-hidden />
+          Caixa
+        </h2>
+        <p className={`font-titulo text-3xl font-semibold md:text-4xl ${resumo.caixa < 0 ? 'text-destaque' : ''}`}>
+          {formatarCentavos(resumo.caixa)}
         </p>
-        <p className="text-sm opacity-80">Caixa + caixinha + pagamentos</p>
-      </section>
-      <CartaoSaldo titulo="Caixa" valor={resumo.caixa} icone={<Receipt size={20} weight="bold" aria-hidden />}>
         <dl className="mt-1 space-y-0.5 text-sm">
           {CONTAS_CAIXA.map((c) => (
             <div key={c} className="flex justify-between gap-2">
-              <dt className="text-texto-suave">{ROTULOS_CONTA[c]}</dt>
-              <dd className={`font-bold ${sinal(saldos[c])}`}>{formatarCentavos(saldos[c])}</dd>
+              <dt className="opacity-80">{ROTULOS_CONTA[c]}</dt>
+              <dd className={`font-bold ${saldos[c] < 0 ? 'text-destaque' : ''}`}>{formatarCentavos(saldos[c])}</dd>
             </div>
           ))}
         </dl>
-      </CartaoSaldo>
+      </section>
       <CartaoSaldo titulo="Caixinha" valor={saldos.caixinha} icone={<PiggyBank size={20} weight="bold" aria-hidden />}>
-        <p className="text-sm text-texto-suave">Dinheiro separado, guardado</p>
+        <p className="text-sm text-texto-suave">Guardado, fora do caixa</p>
       </CartaoSaldo>
-      <CartaoSaldo titulo="Pagamentos" valor={saldos.pagamentos} icone={<Handshake size={20} weight="bold" aria-hidden />}>
-        <p className="text-sm text-texto-suave">Reservado para pagar a equipe</p>
+      <CartaoSaldo titulo="Pagamentos" valor={resumo.totalPago} icone={<Handshake size={20} weight="bold" aria-hidden />}>
+        <p className="text-sm text-texto-suave">
+          Total já pago à equipe · {formatarCentavos(pagoNoMes)} em {nomeMes(mes, { curto: true })}
+        </p>
       </CartaoSaldo>
     </div>
   );
@@ -128,8 +130,8 @@ function Grafico({ resumo, mes, aoEscolher }: { resumo: ResumoFinanceiro; mes: s
           <dd className={`font-bold ${sinal(visto.resultado)}`}>{formatarCentavos(visto.resultado)}</dd>
         </div>
         <div>
-          <dt className="text-texto-suave">Total no fim do mês</dt>
-          <dd className={`font-bold ${sinal(visto.saldoFinal)}`}>{formatarCentavos(visto.saldoFinal)}</dd>
+          <dt className="text-texto-suave">Caixa no fim do mês</dt>
+          <dd className={`font-bold ${sinal(visto.caixaFinal)}`}>{formatarCentavos(visto.caixaFinal)}</dd>
         </div>
       </dl>
       <div className="sem-barra -mx-1 overflow-x-auto px-1" onMouseLeave={() => setFoco(null)}>
@@ -229,7 +231,7 @@ function FormLancamento({
   const [valor, setValor] = useState('');
   const [descricao, setDescricao] = useState('');
   const [data, setData] = useState(hojeNaLoja());
-  const [origem, setOrigem] = useState<Conta>(tipo === 'pagamento' ? 'pagamentos' : 'banco');
+  const [origem, setOrigem] = useState<Conta>('banco');
   const [destino, setDestino] = useState<Conta>(tipo === 'transferencia' ? 'caixinha' : 'banco');
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -408,7 +410,8 @@ function Lancamentos({ lista, aoApagar }: { lista: Lancamento[]; aoApagar: (l: L
 
 // ---------- Página ----------
 
-function Indicador({ rotulo, valor, destaque = false, mais = false }: { rotulo: string; valor: number; destaque?: boolean; mais?: boolean }) {
+function Indicador({ rotulo, valor: bruto, destaque = false, mais = false }: { rotulo: string; valor: number; destaque?: boolean; mais?: boolean }) {
+  const valor = bruto || 0; // evita "-R$ 0,00" quando a saída do mês é zero
   return (
     <div className={`rounded-md p-3 ${destaque ? 'bg-primaria/10' : 'bg-fundo-secao'}`}>
       <dt className="text-sm text-texto-suave">{rotulo}</dt>
@@ -459,7 +462,7 @@ export default function Financeiro() {
         </div>
       </div>
 
-      <Saldos resumo={resumo} />
+      <Saldos resumo={resumo} pagoNoMes={doMes.pagamentos} mes={mes} />
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Botao icone={<ArrowDown size={20} weight="bold" aria-hidden />} onClick={() => setFormulario('entrada')}>
@@ -509,7 +512,7 @@ export default function Financeiro() {
           <Indicador rotulo="Pagamentos" valor={-doMes.pagamentos} />
           <Indicador rotulo="Resultado do mês" valor={doMes.resultado} mais destaque />
           <Indicador rotulo="Guardado na caixinha" valor={doMes.guardado} />
-          <Indicador rotulo="Total no fim do mês" valor={doMes.saldoFinal} destaque />
+          <Indicador rotulo="Caixa no fim do mês" valor={doMes.caixaFinal} destaque />
         </dl>
         {erroAcao && <Alerta tipo="erro">{erroAcao}</Alerta>}
         <div>

@@ -2,18 +2,21 @@
 // O servidor só soma os lançamentos agrupados; a conta (saldos, resultado, acumulado) é feita aqui,
 // a mesma função no painel e nos testes.
 
-/** dinheiro + banco = caixa. caixinha é o dinheiro separado (guardado). pagamentos é o que fica para a folha. */
-export const CONTAS = ['dinheiro', 'banco', 'caixinha', 'pagamentos'] as const;
+/**
+ * Onde o dinheiro está. dinheiro + banco = caixa (tudo o que foi recebido e ainda não saiu).
+ * caixinha é o dinheiro separado, guardado: não conta no caixa.
+ * Pagamento de funcionário e despesa saem da conta escolhida e não ficam em conta nenhuma.
+ */
+export const CONTAS = ['dinheiro', 'banco', 'caixinha'] as const;
 export type Conta = (typeof CONTAS)[number];
 
 export const ROTULOS_CONTA: Record<Conta, string> = {
   dinheiro: 'Dinheiro',
   banco: 'Banco (Pix e cartão)',
   caixinha: 'Caixinha',
-  pagamentos: 'Pagamentos',
 };
 
-/** Contas onde um recebimento pode entrar: as duas do caixa. */
+/** As duas contas do caixa; um recebimento entra numa delas. */
 export const CONTAS_CAIXA = ['dinheiro', 'banco'] as const satisfies readonly Conta[];
 
 export const TIPOS_LANCAMENTO = ['entrada', 'despesa', 'pagamento', 'transferencia'] as const;
@@ -65,63 +68,70 @@ export interface MesFinanceiro {
   pagamentos: number;
   /** entradas − despesas − pagamentos. */
   resultado: number;
-  /** Quanto foi para a caixinha no mês (o que saiu dela desconta). */
+  /** Quanto foi para a caixinha no mês (o que voltou dela desconta). */
   guardado: number;
-  /** Total de todas as contas no fim do mês (acumulado desde o primeiro lançamento). */
-  saldoFinal: number;
+  /** Caixa (dinheiro + banco) no fim do mês, acumulado desde o primeiro lançamento. */
+  caixaFinal: number;
 }
 
 export interface ResumoFinanceiro {
   saldos: Record<Conta, number>;
-  /** dinheiro + banco. */
+  /** dinheiro + banco: o que foi recebido menos o que saiu e o que foi guardado. */
   caixa: number;
-  /** Todas as contas. */
-  total: number;
+  /** Soma de todos os pagamentos de funcionários já feitos. */
+  totalPago: number;
   /** Só os meses com lançamento, do mais antigo para o mais recente. */
   meses: MesFinanceiro[];
 }
 
+const eCaixa = (c: Conta | null) => c === 'dinheiro' || c === 'banco';
+
 export function resumirFinanceiro(grupos: readonly GrupoFinanceiro[]): ResumoFinanceiro {
-  const saldos: Record<Conta, number> = { dinheiro: 0, banco: 0, caixinha: 0, pagamentos: 0 };
-  const porMes = new Map<string, MesFinanceiro>();
+  const saldos: Record<Conta, number> = { dinheiro: 0, banco: 0, caixinha: 0 };
+  const porMes = new Map<string, MesFinanceiro & { variacaoCaixa: number }>();
+  let totalPago = 0;
 
   for (const g of grupos) {
-    if (g.destino) saldos[g.destino] += g.totalCentavos;
-    if (g.origem) saldos[g.origem] -= g.totalCentavos;
+    // Contas fora da lista (ex.: a antiga "pagamentos") não entram em saldo nenhum.
+    if (g.destino && g.destino in saldos) saldos[g.destino] += g.totalCentavos;
+    if (g.origem && g.origem in saldos) saldos[g.origem] -= g.totalCentavos;
 
     let m = porMes.get(g.mes);
     if (!m) {
-      m = { mes: g.mes, entradas: 0, despesas: 0, pagamentos: 0, resultado: 0, guardado: 0, saldoFinal: 0 };
+      m = { mes: g.mes, entradas: 0, despesas: 0, pagamentos: 0, resultado: 0, guardado: 0, caixaFinal: 0, variacaoCaixa: 0 };
       porMes.set(g.mes, m);
     }
+    if (eCaixa(g.destino)) m.variacaoCaixa += g.totalCentavos;
+    if (eCaixa(g.origem)) m.variacaoCaixa -= g.totalCentavos;
+
     if (g.tipo === 'entrada') m.entradas += g.totalCentavos;
     else if (g.tipo === 'despesa') m.despesas += g.totalCentavos;
-    else if (g.tipo === 'pagamento') m.pagamentos += g.totalCentavos;
-    else {
+    else if (g.tipo === 'pagamento') {
+      m.pagamentos += g.totalCentavos;
+      totalPago += g.totalCentavos;
+    } else {
       if (g.destino === 'caixinha') m.guardado += g.totalCentavos;
       if (g.origem === 'caixinha') m.guardado -= g.totalCentavos;
     }
   }
 
   const meses = [...porMes.values()].sort((a, b) => a.mes.localeCompare(b.mes));
-  let acumulado = 0;
-  for (const m of meses) {
-    m.resultado = m.entradas - m.despesas - m.pagamentos;
-    acumulado += m.resultado;
-    m.saldoFinal = acumulado;
-  }
+  let caixa = 0;
+  const resultado: MesFinanceiro[] = meses.map(({ variacaoCaixa, ...m }) => {
+    caixa += variacaoCaixa;
+    return { ...m, resultado: m.entradas - m.despesas - m.pagamentos, caixaFinal: caixa };
+  });
 
-  const caixa = saldos.dinheiro + saldos.banco;
-  return { saldos, caixa, total: caixa + saldos.caixinha + saldos.pagamentos, meses };
+  return { saldos, caixa: saldos.dinheiro + saldos.banco, totalPago, meses: resultado };
 }
 
-/** Dados de um mês para o painel; mês sem lançamento vem zerado, com o saldo que já vinha de antes. */
+/** Dados de um mês para o painel; mês sem lançamento vem zerado, com o caixa que já vinha de antes. */
 export function dadosDoMes(resumo: ResumoFinanceiro, mes: string): MesFinanceiro {
   const achado = resumo.meses.find((m) => m.mes === mes);
   if (achado) return achado;
   const anteriores = resumo.meses.filter((m) => m.mes < mes);
-  const saldoFinal = anteriores.length ? anteriores[anteriores.length - 1]!.saldoFinal : 0;
-  return { mes, entradas: 0, despesas: 0, pagamentos: 0, resultado: 0, guardado: 0, saldoFinal };
+  const caixaFinal = anteriores.length ? anteriores[anteriores.length - 1]!.caixaFinal : 0;
+  return { mes, entradas: 0, despesas: 0, pagamentos: 0, resultado: 0, guardado: 0, caixaFinal };
 }
 
 const MES_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;

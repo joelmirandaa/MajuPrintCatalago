@@ -297,27 +297,26 @@ const comReceb = await api(`/api/admin/pedidos/${codigo}`);
 verificar(comReceb.corpo.recebimento?.id === receb.corpo.id, 'o pedido mostra o recebimento registrado');
 const despesa = await lancar({ tipo: 'despesa', valorCentavos: 1000, origem: 'banco', descricao: 'Papel' });
 const guardar = await lancar({ tipo: 'transferencia', valorCentavos: 2000, origem: 'banco', destino: 'caixinha' });
-const reservar = await lancar({ tipo: 'transferencia', valorCentavos: 1500, origem: 'banco', destino: 'pagamentos' });
-const pagar = await lancar({ tipo: 'pagamento', valorCentavos: 1200, origem: 'pagamentos', descricao: 'Ana' });
+const pagar = await lancar({ tipo: 'pagamento', valorCentavos: 1200, origem: 'banco', descricao: 'Ana' });
 verificar(
-  [despesa, guardar, reservar, pagar].every((r) => r.status === 201) && guardar.corpo.descricao === 'Transferência',
-  'registra despesa, transferências e pagamento',
+  [despesa, guardar, pagar].every((r) => r.status === 201) && guardar.corpo.descricao === 'Transferência',
+  'registra despesa, transferência para a caixinha e pagamento',
+);
+verificar(
+  (await lancar({ tipo: 'transferencia', valorCentavos: 10, origem: 'banco', destino: 'pagamentos' })).status === 400,
+  'recusa a antiga conta de pagamentos',
 );
 verificar((await lancar({ tipo: 'transferencia', valorCentavos: 10, origem: 'banco', destino: 'banco' })).status === 400, 'recusa transferência para a mesma conta');
 verificar((await lancar({ tipo: 'despesa', valorCentavos: 10, origem: 'banco', descricao: 'x', data: '2026-02-30' })).status === 400, 'recusa data inválida');
 const fin = await api(`/api/admin/financeiro?mes=${hoje.slice(0, 7)}`);
-const meus = [receb, despesa, guardar, reservar, pagar].map((r) => r.corpo.id);
+const meus = [receb, despesa, guardar, pagar].map((r) => r.corpo.id);
 const saldo = (conta) =>
   fin.corpo.grupos.reduce((s, g) => s + (g.destino === conta ? g.totalCentavos : 0) - (g.origem === conta ? g.totalCentavos : 0), 0);
 verificar(
   fin.status === 200 && meus.every((id) => fin.corpo.lancamentos.some((l) => l.id === id)),
   'lista os lançamentos do mês',
 );
-verificar(
-  saldo('caixinha') >= 2000 && saldo('pagamentos') >= 300,
-  'grupos somam caixinha e pagamentos',
-  { caixinha: saldo('caixinha'), pagamentos: saldo('pagamentos') },
-);
+verificar(saldo('caixinha') >= 2000, 'grupos somam a caixinha', { caixinha: saldo('caixinha') });
 for (const id of meus) await api(`/api/admin/financeiro/lancamentos/${id}`, { method: 'DELETE' });
 verificar((await api(`/api/admin/pedidos/${codigo}`)).corpo.recebimento === null, 'apagar o lançamento desfaz o recebimento do pedido');
 verificar((await api(`/api/admin/financeiro/lancamentos/${receb.corpo.id}`, { method: 'DELETE' })).status === 404, 'lançamento apagado não existe mais');
