@@ -38,6 +38,7 @@ import { lerImagemPainel } from '../utils/imagens';
 import { sanitizarNomeArquivo } from '../utils/ids';
 import { ErroHttp } from '../utils/respostas';
 import { lerIdParam, lerJson } from '../utils/validacao';
+import { rotasFinanceiro } from './financeiro';
 
 const POR_PAGINA = 20;
 const PRAZO_APAGAR_MS = 24 * 60 * 60 * 1000;
@@ -46,6 +47,9 @@ const STATUS: StatusPedido[] = ['novo', 'confirmado', 'producao', 'entregue', 'c
 export const rotasAdmin = new Hono<AppEnv>();
 rotasAdmin.use('*', exigirMesmaOrigem);
 rotasAdmin.use('*', exigirAdmin);
+
+// Financeiro: as rotas herdam a exigência de login e de mesma origem acima.
+rotasAdmin.route('/financeiro', rotasFinanceiro);
 
 rotasAdmin.get('/eu', (c) => {
   const { usuario, precisaTrocarSenha } = c.get('admin');
@@ -93,7 +97,7 @@ rotasAdmin.get('/pedidos/contagem', async (c) => {
 async function carregarPedido(db: ReturnType<typeof criarDb>, codigo: string): Promise<PedidoCompleto> {
   const [pedido] = await db.select().from(schema.pedidos).where(eq(schema.pedidos.codigo, codigo));
   if (!pedido) throw new ErroHttp(404, 'Pedido não encontrado. Ele pode ter sido apagado.');
-  const [itens, fotos] = await db.batch([
+  const [itens, fotos, [recebimento]] = await db.batch([
     db.select().from(schema.itens).where(eq(schema.itens.pedidoId, pedido.id)).orderBy(asc(schema.itens.id)),
     db
       .select({
@@ -110,6 +114,7 @@ async function carregarPedido(db: ReturnType<typeof criarDb>, codigo: string): P
       .innerJoin(schema.itens, eq(schema.fotos.itemId, schema.itens.id))
       .where(eq(schema.itens.pedidoId, pedido.id))
       .orderBy(asc(schema.fotos.id)),
+    db.select().from(schema.lancamentos).where(eq(schema.lancamentos.pedidoCodigo, codigo)),
   ]);
   const fotosPorItem = new Map<number, FotoPedido[]>();
   for (const f of fotos) fotosPorItem.set(f.itemId, [...(fotosPorItem.get(f.itemId) ?? []), f]);
@@ -118,7 +123,7 @@ async function carregarPedido(db: ReturnType<typeof criarDb>, codigo: string): P
     fotos: fotosPorItem.get(i.id) ?? [],
   }));
   const { id: _id, ...dados } = pedido;
-  return { ...dados, itens: itensCompletos };
+  return { ...dados, itens: itensCompletos, recebimento: recebimento ?? null };
 }
 
 rotasAdmin.get('/pedidos/:codigo', async (c) => {

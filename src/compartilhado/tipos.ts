@@ -1,4 +1,5 @@
 // Tipos compartilhados entre o front-end e o Worker.
+import type { Lancamento } from './financeiro';
 
 export type StatusPedido = 'novo' | 'confirmado' | 'producao' | 'entregue' | 'cancelado';
 export type FormaPagamento = 'pix' | 'cartao';
@@ -150,6 +151,8 @@ export interface PedidoCompleto {
   entregueEm: number | null;
   apagarEm: number | null;
   itens: ItemPedido[];
+  /** Recebimento registrado no financeiro (entrada com o código do pedido), se houver. */
+  recebimento: Lancamento | null;
 }
 
 export interface ConfigCompleta {
