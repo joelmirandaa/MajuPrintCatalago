@@ -134,7 +134,7 @@ catalogo/
       │  ├─ Pedido.tsx          # /admin/pedidos/:codigo
       │  ├─ Modelos.tsx         # /admin/modelos
       │  ├─ Detalhes.tsx        # /admin/detalhes (tamanhos e tipos de papel)
-      │  ├─ Financeiro.tsx      # /admin/financeiro (caixa, caixinha, pagamentos, meses)
+      │  ├─ Financeiro.tsx      # /admin/financeiro (caixa, caixinha, pagamentos feitos, meses)
       │  ├─ IdentidadeVisual.tsx # /admin/identidade (logo)
       │  ├─ Campanha.tsx        # /admin/campanha (personagem, título e texto do topo)
       │  ├─ EditorImagemMarca.tsx # upload com prévia, publicar, restaurar anterior, usar padrão
@@ -280,7 +280,8 @@ CREATE TABLE config (
 -- Chaves esperadas: whatsapp_numero, aviso_qualidade, texto_boas_vindas, nome_loja
 
 -- Financeiro (migração 0006): cada movimento de dinheiro é um lançamento.
--- Contas fixas: dinheiro e banco (= caixa), caixinha (guardado) e pagamentos (reserva da equipe).
+-- Contas: dinheiro e banco (= caixa) e caixinha (guardado, fora do caixa). Despesa e pagamento só saem de uma conta.
+-- O CHECK ainda aceita 'pagamentos' (reserva da primeira versão), mas a API não aceita mais essa conta.
 -- entrada → destino; despesa e pagamento → origem; transferencia → origem e destino (não muda o total).
 CREATE TABLE lancamentos (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -444,7 +445,7 @@ Ao carregar o app, detectar navegador interno (`navigator.userAgent` contém `In
 - **Pedido `/admin/pedidos/:codigo`:** dados da cliente (telefone com botão para abrir o WhatsApp dela), itens, fotos em grade com **Baixar original** em cada uma e **Baixar todas** (.zip gerado no navegador com fflate), seletor de status. Ao marcar Entregue, mostrar: *"As fotos e os dados serão apagados em 24 h."*
 - **Modelos `/admin/modelos`:** lista ordenável; formulário com foto (comprimida para WebP ~1600 px no navegador antes de enviar), nome, descrição, categoria, disponível, ativo.
 - **Detalhes `/admin/detalhes`:** cadastro de tamanhos (nome + cm) e tipos de papel. O preço fica no próprio modelo (Produtos > Novo/Editar modelo): tamanhos marcados com valor + papéis marcados; o valor do tamanho vale para todos os papéis do modelo (migração 0005).
-- **Financeiro `/admin/financeiro`:** saldos (total, caixa = dinheiro + banco, caixinha, pagamentos), resumo do mês (recebido, despesas, pagamentos, resultado, guardado, total no fim do mês), gráfico dos últimos 12 meses e lista de lançamentos com opção de apagar. Botões: Entrada, Despesa, Guardar (mover entre contas) e Pagamento (equipe). O recebimento de cada pedido é registrado na tela do pedido (cartão **Recebimento**: valor, conta e data).
+- **Financeiro `/admin/financeiro`:** **Caixa** em destaque (dinheiro + banco: o que foi recebido menos despesas, pagamentos e o que foi para a caixinha), **Caixinha** (guardado, fora do caixa) e **Pagamentos** (total já pago à equipe e quanto no mês); sem um "total" somando tudo. Resumo do mês (recebido, despesas, pagamentos, resultado, guardado, caixa no fim do mês), gráfico dos últimos 12 meses e lista de lançamentos com opção de apagar. Botões: Entrada, Despesa, Guardar (mover entre contas) e Pagamento (equipe). O recebimento de cada pedido é registrado na tela do pedido (cartão **Recebimento**: valor, conta e data).
 - **Identidade visual `/admin/identidade`:** troca da logo com prévia do topo antes de publicar, "Restaurar anterior" e "Usar padrão".
 - **Campanha `/admin/campanha`:** personagem, título e texto da faixa do topo do catálogo, com prévia ao vivo antes de publicar (Natal, Carnaval, Dia das Mães...).
 - **Config `/admin/config`:** número do WhatsApp (mesmo `CampoCelular` da loja; o `55` é adicionado automaticamente ao gravar), aviso de qualidade, nome da loja.
@@ -617,3 +618,4 @@ npx wrangler deploy               # publicar
 | 29/11/2026 | **Login próprio substitui o Cloudflare Access** e o atalho `ADMIN_DEV_LIVRE` (que liberava o painel sem login no localhost). Conta inicial provisionada por script (só hash no D1), troca de senha obrigatória no primeiro acesso e irreversível (gatilhos do D1). Detalhes na seção 11. |
 | 29/11/2026 | "Nova versão" de produto = duplicar no painel (cópia oculta com foto e preços), sem mexer em arquivos. |
 | 30/12/2026 | **Financeiro no painel** (migração `0006`): um livro de lançamentos com 4 contas fixas (dinheiro, banco, caixinha, pagamentos). O recebimento é registrado à mão no pedido (o valor pode incluir itens a orçar); o lançamento guarda só o código do pedido, sem dados da cliente, e continua depois que o pedido é apagado. Saldo negativo é permitido, com aviso. Cabe no plano gratuito: uma consulta agregada + os lançamentos do mês por acesso. |
+| 30/12/2026 | Financeiro ajustado: sai o card **Total**; o **Caixa** é o valor principal. Caixinha fica fora do caixa e pagamento de funcionário sai direto do caixa (ou da caixinha) e só aparece como total pago. A conta de reserva "pagamentos" deixou de existir (não havia lançamentos nela em produção). |
